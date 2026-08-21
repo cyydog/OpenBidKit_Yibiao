@@ -1417,7 +1417,7 @@ function OutlineEditPage({
                     </div>
                     <small className="outline-word-control-help">
                       <span>填2代表20000字，0.15代表1500字，默认0表示不控制，AI默认生成多少就是多少。</span>
-                      <span>如果<strong className="outline-word-control-highlight">您使用的不是gpt-5.6-sol</strong>，推荐按照您模型的能力上限填写每小节字数，否则扩写过程会非常漫长。</span>
+                      <span>推荐按照您模型的能力上限填写每小节字数，否则扩写过程会非常漫长。</span>
                     </small>
                     <div className="content-generation-config-row">
                       <span>

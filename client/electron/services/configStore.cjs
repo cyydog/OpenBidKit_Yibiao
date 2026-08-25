@@ -6,6 +6,7 @@ const { getConfigFilePath } = require('../utils/paths.cjs');
 const textModelProviders = ['jinlong', 'volcengine', 'deepseek', 'agnes', 'custom'];
 const legacyTextModelProviders = ['longcat'];
 const imageModelProviders = ['jinlong', 'volcengine', 'google-ai-studio', 'agnes', 'custom'];
+const visionModelProviders = ['jinlong', 'volcengine', 'deepseek', 'openai', 'custom'];
 const aiRequestModes = ['normal', 'stream'];
 const updateChannels = ['github', 'cloudflare', 'atomgit'];
 const DEFAULT_TEXT_CONTEXT_LENGTH_LIMIT = 400000;
@@ -167,6 +168,69 @@ const defaultImageModelProfiles = {
   },
 };
 
+const defaultVisionModelProfiles = {
+  jinlong: {
+    provider: 'jinlong',
+    base_url: 'https://jlaudeapi.com/v1',
+    api_key: '',
+    model_name: 'gpt-4o-mini',
+    request_mode: 'normal',
+    concurrency_limit: DEFAULT_IMAGE_CONCURRENCY_LIMIT,
+    context_length_limit: 0,
+    status: 'untested',
+    tested_at: '',
+    last_error: '',
+  },
+  volcengine: {
+    provider: 'volcengine',
+    base_url: 'https://ark.cn-beijing.volces.com/api/v3',
+    api_key: '',
+    model_name: 'doubao-vision-pro-32k',
+    request_mode: 'stream',
+    concurrency_limit: DEFAULT_IMAGE_CONCURRENCY_LIMIT,
+    context_length_limit: 0,
+    status: 'untested',
+    tested_at: '',
+    last_error: '',
+  },
+  deepseek: {
+    provider: 'deepseek',
+    base_url: 'https://api.deepseek.com',
+    api_key: '',
+    model_name: '',
+    request_mode: 'stream',
+    concurrency_limit: DEFAULT_IMAGE_CONCURRENCY_LIMIT,
+    context_length_limit: 0,
+    status: 'untested',
+    tested_at: '',
+    last_error: '',
+  },
+  openai: {
+    provider: 'openai',
+    base_url: 'https://api.openai.com/v1',
+    api_key: '',
+    model_name: 'gpt-4o-mini',
+    request_mode: 'stream',
+    concurrency_limit: DEFAULT_IMAGE_CONCURRENCY_LIMIT,
+    context_length_limit: 0,
+    status: 'untested',
+    tested_at: '',
+    last_error: '',
+  },
+  custom: {
+    provider: 'custom',
+    base_url: '',
+    api_key: '',
+    model_name: '',
+    request_mode: 'stream',
+    concurrency_limit: DEFAULT_IMAGE_CONCURRENCY_LIMIT,
+    context_length_limit: 0,
+    status: 'untested',
+    tested_at: '',
+    last_error: '',
+  },
+};
+
 const defaultExportFormat = {
   template_name: '默认模版',
   page: {
@@ -258,6 +322,12 @@ const defaultConfig = {
     ...defaultImageModelProfiles.jinlong,
   },
   image_model_profiles: defaultImageModelProfiles,
+  vision_model: {
+    ...defaultVisionModelProfiles.jinlong,
+  },
+  vision_model_profiles: defaultVisionModelProfiles,
+  vision_enabled: false,
+  vision_model_configured: true,
   components: {
     file_parser: {
       provider: 'local',
@@ -305,6 +375,10 @@ function isLegacyTextModelProvider(value) {
 
 function isImageModelProvider(value) {
   return imageModelProviders.includes(value);
+}
+
+function isVisionModelProvider(value) {
+  return visionModelProviders.includes(value);
 }
 
 function normalizeAiRequestMode(value, fallback = 'stream') {
@@ -512,6 +586,48 @@ function normalizeImageModelProfiles(sourceProfiles) {
   return profiles;
 }
 
+function normalizeVisionConcurrencyLimit(value, fallback = DEFAULT_IMAGE_CONCURRENCY_LIMIT) {
+  if (value === undefined || value === null || value === '') return fallback;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed >= 1 ? Math.min(20, Math.floor(parsed)) : fallback;
+}
+
+function normalizeVisionContextLengthLimit(value, fallback = 0) {
+  if (value === undefined || value === null || value === '') return fallback;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed >= 0 ? Math.floor(parsed) : fallback;
+}
+
+function normalizeVisionModelProfile(provider, profile) {
+  const defaults = defaultVisionModelProfiles[provider];
+  const source = profile || {};
+  return {
+    provider,
+    base_url: provider === 'custom'
+      ? source.base_url !== undefined ? source.base_url : defaults.base_url
+      : defaults.base_url,
+    api_key: source.api_key !== undefined ? source.api_key : defaults.api_key,
+    model_name: source.model_name !== undefined ? source.model_name : defaults.model_name,
+    request_mode: normalizeAiRequestMode(source.request_mode, defaults.request_mode),
+    concurrency_limit: normalizeVisionConcurrencyLimit(source.concurrency_limit, defaults.concurrency_limit),
+    context_length_limit: normalizeVisionContextLengthLimit(source.context_length_limit, defaults.context_length_limit),
+    status: source.status !== undefined ? source.status : defaults.status,
+    tested_at: source.tested_at !== undefined ? source.tested_at : defaults.tested_at,
+    last_error: source.last_error !== undefined ? source.last_error : defaults.last_error,
+  };
+}
+
+function normalizeVisionModelProfiles(sourceProfiles) {
+  const profiles = {};
+  visionModelProviders.forEach((provider) => {
+    profiles[provider] = normalizeVisionModelProfile(
+      provider,
+      sourceProfiles && typeof sourceProfiles === 'object' ? sourceProfiles[provider] : null,
+    );
+  });
+  return profiles;
+}
+
 function normalizeAgentModeScenarios(source) {
   const scenarios = source && typeof source === 'object' ? source : {};
   return {
@@ -697,6 +813,11 @@ function normalizeConfig(config) {
   const imageModelProfiles = normalizeImageModelProfiles(source.image_model_profiles);
   imageModelProfiles[imageModelProvider] = normalizeImageModelProfile(imageModelProvider, sourceImageModel);
   const activeImageProfile = imageModelProfiles[imageModelProvider];
+  const sourceVisionModel = source.vision_model && typeof source.vision_model === 'object' ? source.vision_model : {};
+  const visionModelProvider = isVisionModelProvider(sourceVisionModel.provider) ? sourceVisionModel.provider : defaultConfig.vision_model.provider;
+  const visionModelProfiles = normalizeVisionModelProfiles(source.vision_model_profiles);
+  visionModelProfiles[visionModelProvider] = normalizeVisionModelProfile(visionModelProvider, sourceVisionModel);
+  const activeVisionProfile = visionModelProfiles[visionModelProvider];
   const hasGpuHardwareAccelerationEnabled = typeof source.gpu_hardware_acceleration_enabled === 'boolean';
   const hasGpuHardwareAccelerationConfigured = typeof source.gpu_hardware_acceleration_configured === 'boolean';
   const gpuHardwareAccelerationConfigured = hasGpuHardwareAccelerationConfigured
@@ -721,6 +842,10 @@ function normalizeConfig(config) {
     request_mode: activeTextProfile.request_mode,
     image_model: activeImageProfile,
     image_model_profiles: imageModelProfiles,
+    vision_model: activeVisionProfile,
+    vision_model_profiles: visionModelProfiles,
+    vision_enabled: source.vision_enabled === undefined ? defaultConfig.vision_enabled : Boolean(source.vision_enabled),
+    vision_model_configured: source.vision_model_configured === undefined ? defaultConfig.vision_model_configured : Boolean(source.vision_model_configured),
     components: normalizeComponentsConfig(source.components),
     update_channel: normalizeUpdateChannel(source.update_channel),
     gpu_hardware_acceleration_enabled: gpuHardwareAccelerationEnabled,
@@ -812,6 +937,10 @@ function createConfigStore(app) {
           image_model_profiles: {
             ...currentConfig.image_model_profiles,
             ...(config && config.image_model_profiles ? config.image_model_profiles : {}),
+          },
+          vision_model_profiles: {
+            ...currentConfig.vision_model_profiles,
+            ...(config && config.vision_model_profiles ? config.vision_model_profiles : {}),
           },
           agent_mode_scenarios: {
             ...currentConfig.agent_mode_scenarios,

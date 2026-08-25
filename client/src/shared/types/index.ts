@@ -51,6 +51,9 @@ export type {
   TextModelProvider,
   TextModelProfiles,
   UpdateChannel,
+  VisionModelConfig,
+  VisionModelProvider,
+  VisionModelProfiles,
 } from './config';
 export type { AppMenuItem, SectionId } from './navigation';
 export type {

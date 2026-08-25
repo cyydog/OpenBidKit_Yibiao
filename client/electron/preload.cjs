@@ -62,6 +62,7 @@ const bridge = {
     chat: (request) => ipcRenderer.invoke('ai:chat', request),
     requestJson: (request) => ipcRenderer.invoke('ai:request-json', request),
     testImageModel: (config) => ipcRenderer.invoke('ai:test-image-model', config),
+    testVisionModel: (config) => ipcRenderer.invoke('ai:test-vision-model', config),
     onHttpError: (callback) => {
       const listener = (_event, payload) => callback(payload);
       ipcRenderer.on('ai:http-error', listener);
@@ -187,6 +188,17 @@ const bridge = {
     updateState: (partial) => ipcRenderer.invoke('rejection-check:update-state', partial),
     clear: () => ipcRenderer.invoke('rejection-check:clear'),
   },
+  aiEvaluation: {
+    loadState: () => ipcRenderer.invoke('ai-evaluation:load-state'),
+    importDocument: (role, filePaths) => ipcRenderer.invoke('ai-evaluation:import-document', role, filePaths),
+    importTenderFromTechnicalPlan: () => ipcRenderer.invoke('ai-evaluation:import-tender-from-technical-plan'),
+    importBidFromTechnicalPlan: () => ipcRenderer.invoke('ai-evaluation:import-bid-from-technical-plan'),
+    removeDocument: (role) => ipcRenderer.invoke('ai-evaluation:remove-document', role),
+    updateState: (partial) => ipcRenderer.invoke('ai-evaluation:update-state', partial),
+    clear: () => ipcRenderer.invoke('ai-evaluation:clear'),
+    readDocumentMarkdown: (id) => ipcRenderer.invoke('ai-evaluation:read-document-markdown', id),
+    cancelTask: (taskType) => ipcRenderer.invoke('ai-evaluation:cancel-task', taskType),
+  },
   templates: {
     list: () => ipcRenderer.invoke('templates:list'),
     get: (templateId) => ipcRenderer.invoke('templates:get', templateId),
@@ -205,6 +217,8 @@ const bridge = {
     startRejectionItemsExtraction: (payload) => ipcRenderer.invoke('tasks:start-rejection-items-extraction', payload),
     startRejectionCheck: (payload) => ipcRenderer.invoke('tasks:start-rejection-check', payload),
     startDuplicateAnalysis: (payload) => ipcRenderer.invoke('tasks:start-duplicate-analysis', payload),
+    startEvaluationFrameworkExtraction: (payload) => ipcRenderer.invoke('tasks:start-evaluation-framework-extraction', payload),
+    startEvaluationRun: (payload) => ipcRenderer.invoke('tasks:start-evaluation-run', payload),
     getActiveTasks: () => ipcRenderer.invoke('tasks:get-active'),
     onTaskEvent: (callback) => {
       ipcRenderer.send('tasks:subscribe');

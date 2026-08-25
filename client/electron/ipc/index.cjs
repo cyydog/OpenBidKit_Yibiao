@@ -10,6 +10,7 @@ const { registerFileIpc } = require('./fileIpc.cjs');
 const { registerKnowledgeBaseIpc } = require('./knowledgeBaseIpc.cjs');
 const { registerLicenseIpc } = require('./licenseIpc.cjs');
 const { registerRejectionCheckIpc } = require('./rejectionCheckIpc.cjs');
+const { registerAiEvaluationIpc } = require('./aiEvaluationIpc.cjs');
 const { registerTaskIpc } = require('./taskIpc.cjs');
 const { registerTechnicalPlanIpc } = require('./technicalPlanIpc.cjs');
 const { registerTemplateIpc } = require('./templateIpc.cjs');
@@ -29,6 +30,7 @@ const { createKnowledgeBaseService } = require('../services/knowledgeBaseService
 const { createKnowledgeBaseStore } = require('../services/knowledgeBaseStore.cjs');
 const { createLicenseService } = require('../services/licenseService.cjs');
 const { createRejectionCheckStore } = require('../services/rejectionCheckStore.cjs');
+const { createAiEvaluationStore } = require('../services/aiEvaluationStore.cjs');
 const { createSqliteDatabase } = require('../services/sqliteDatabase.cjs');
 const { createSystemFontService } = require('../services/systemFontService.cjs');
 const { clearOrphanedGeneratedImages, clearStalePiTaskArchives, runHistoricalStorageCleanup } = require('../services/storageCleanupService.cjs');
@@ -96,6 +98,15 @@ const workspaceDatabaseChannels = [
   'rejection-check:save-ui-state',
   'rejection-check:update-state',
   'rejection-check:clear',
+  'ai-evaluation:load-state',
+  'ai-evaluation:import-document',
+  'ai-evaluation:import-tender-from-technical-plan',
+  'ai-evaluation:import-bid-from-technical-plan',
+  'ai-evaluation:remove-document',
+  'ai-evaluation:update-state',
+  'ai-evaluation:clear',
+  'ai-evaluation:read-document-markdown',
+  'ai-evaluation:cancel-task',
   'knowledge-base:list',
   'knowledge-base:create-folder',
   'knowledge-base:rename-folder',
@@ -117,6 +128,8 @@ const workspaceDatabaseChannels = [
   'tasks:start-rejection-items-extraction',
   'tasks:start-rejection-check',
   'tasks:start-duplicate-analysis',
+  'tasks:start-evaluation-framework-extraction',
+  'tasks:start-evaluation-run',
   'tasks:get-active',
   'templates:list',
   'templates:get',
@@ -192,9 +205,10 @@ function registerWorkspaceDatabaseServices({ app, configStore, aiService, agentS
   const technicalPlanStore = createTechnicalPlanStore({ app, db: sqliteDatabase.db, fileService, agentService, taskLogStore });
   const duplicateCheckStore = createDuplicateCheckStore({ app, db: sqliteDatabase.db, taskLogStore });
   const rejectionCheckStore = createRejectionCheckStore({ app, db: sqliteDatabase.db, fileService, technicalPlanStore, taskLogStore });
+  const aiEvaluationStore = createAiEvaluationStore({ app, db: sqliteDatabase.db, fileService, technicalPlanStore, taskLogStore });
   const templateStore = createTemplateStore({ db: sqliteDatabase.db });
   const duplicateCheckService = createDuplicateCheckService({ app, configStore, workspaceStore: duplicateCheckStore });
-  const taskService = createTaskService({ aiService, agentService, autoConfirmationService, technicalPlanStore, rejectionCheckStore, duplicateCheckStore, knowledgeBaseService, duplicateCheckService });
+  const taskService = createTaskService({ aiService, agentService, autoConfirmationService, technicalPlanStore, rejectionCheckStore, duplicateCheckStore, aiEvaluationStore, knowledgeBaseService, duplicateCheckService });
   const agentWorkspaceService = createAgentWorkspaceService({ agentService, taskService, technicalPlanStore });
 
   clearWorkspaceDatabaseIpc();
@@ -202,6 +216,7 @@ function registerWorkspaceDatabaseServices({ app, configStore, aiService, agentS
   registerTechnicalPlanIpc({ technicalPlanStore, taskService });
   registerDuplicateCheckIpc({ duplicateCheckStore });
   registerRejectionCheckIpc({ rejectionCheckStore, taskService });
+  registerAiEvaluationIpc({ aiEvaluationStore, taskService });
   registerTemplateIpc({ templateStore });
   registerTaskIpc({ taskService });
   updateStatus({ phase: 'ready', ready: true, message: '本地数据库已就绪' });

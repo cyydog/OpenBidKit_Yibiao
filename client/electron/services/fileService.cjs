@@ -730,6 +730,91 @@ const config = configStore ? configStore.load() : { components: { file_parser: {
       };
     },
 
+    async importAiEvaluationDocument(role = 'tender', filePaths) {
+      const documentRole = role === 'bid' ? 'bid' : 'tender';
+      const documentLabel = documentRole === 'bid' ? '投标文件' : '招标文件';
+      const config = configStore ? configStore.load() : { components: { file_parser: { provider: 'local' } } };
+      const provider = config.components?.file_parser?.provider || 'local';
+      const supportedExtensions = getSelectableExtensions(provider);
+      const multiple = documentRole === 'bid' || documentRole === 'tender';
+      let selectedPaths = normalizeProvidedFilePaths(filePaths);
+      if (!selectedPaths.length) {
+        const result = await dialog.showOpenDialog({
+          title: `选择${documentLabel}`,
+          properties: multiple ? ['openFile', 'multiSelections'] : ['openFile'],
+          filters: [
+            { name: parserLabels[provider] || documentLabel, extensions: [...supportedExtensions].map((item) => item.slice(1)) },
+            { name: '所有文件', extensions: ['*'] },
+          ],
+        });
+
+        if (result.canceled || result.filePaths.length === 0) {
+          return { success: false, message: '已取消选择' };
+        }
+        selectedPaths = result.filePaths;
+      }
+
+      const parsedDocuments = [];
+      const errors = [];
+      for (const filePath of selectedPaths) {
+        const ext = path.extname(filePath).toLowerCase();
+        const parser = resolveFileParser(config, filePath);
+        if (!supportedExtensions.has(ext)) {
+          errors.push(`${path.basename(filePath)}：当前${parserLabels[provider] || '解析方式'}不支持该文件格式`);
+          continue;
+        }
+
+        let fileContent = '';
+        try {
+          const assetHash = crypto.createHash('sha1').update(filePath).digest('hex').slice(0, 12);
+          fileContent = (await parseDocumentWithConfig(app, filePath, config, {
+            assetScope: `ai-evaluation-${documentRole}-${assetHash}`,
+            // 投标文件保留图片，供开启视觉模型后的逐项评标识别；关闭视觉时仍按原文本流程忽略图片。
+            preserveImages: documentRole === 'bid',
+          })).trim();
+        } catch (error) {
+          errors.push(`${path.basename(filePath)}：${formatImportError(error, filePath)}`);
+          continue;
+        }
+
+        if (!fileContent) {
+          errors.push(`${path.basename(filePath)}：未提取到有效 Markdown 内容，请检查文件内容`);
+          continue;
+        }
+
+        parsedDocuments.push({
+          file_content: fileContent,
+          file_name: path.basename(filePath),
+          parser_provider: parser.provider,
+          parser_label: parserLabels[parser.provider] || '本地解析',
+          fallback_to_local: Boolean(parser.fallbackToLocal),
+        });
+      }
+
+      if (!parsedDocuments.length) {
+        return {
+          success: false,
+          message: errors[0] || '未提取到有效 Markdown 内容，请检查文件内容',
+          documents: [],
+        };
+      }
+
+      const fallbackToLocal = parsedDocuments.some((item) => item.fallback_to_local);
+      const messageParts = [multiple ? `文件解析完成，共 ${parsedDocuments.length} 份` : '文件解析完成'];
+      if (fallbackToLocal) messageParts.push('当前格式已自动使用本地解析');
+      if (errors.length) messageParts.push(`失败 ${errors.length} 份`);
+      return {
+        success: true,
+        message: messageParts.join('，'),
+        file_content: parsedDocuments[0].file_content,
+        file_name: parsedDocuments[0].file_name,
+        parser_provider: parsedDocuments[0].parser_provider,
+        parser_label: parsedDocuments[0].parser_label,
+        documents: parsedDocuments,
+        errors,
+      };
+    },
+
     async selectDuplicateCheckFiles(options = {}) {
       const multiple = options?.multiple !== false;
       let selectedPaths = normalizeProvidedFilePaths(options?.filePaths);

@@ -3,10 +3,10 @@ import { trackConfigUsage } from '../../../shared/analytics/analytics';
 import { AppSwitch, DetailHelpLink, FloatingToolbar, InlineSpinner, InputWithAction, OfflineLicenseActivationDialog, useAutoAnswer, useToast } from '../../../shared/ui';
 import { showUpdateReadyToast } from '../../../shared/updateToast';
 import type { FloatingToolbarGroup } from '../../../shared/ui';
-import type { AgentModeScenariosConfig, AgentSelfCheckResult, AgentSelfCheckStepStatus, AiRequestMode, ClientConfig, ComponentsConfig, ConfiguredTextModelProvider, FileParserProvider, ImageModelConfig, ImageModelProfiles, ImageModelProvider, ImageModelSize, ImageModelStatus, LicenseRuntimeStatus, TextModelConfig, TextModelProfiles, TextModelProvider, UpdateChannel } from '../../../shared/types';
+import type { AgentModeScenariosConfig, AgentSelfCheckResult, AgentSelfCheckStepStatus, AiRequestMode, ClientConfig, ComponentsConfig, ConfiguredTextModelProvider, FileParserProvider, ImageModelConfig, ImageModelProfiles, ImageModelProvider, ImageModelSize, ImageModelStatus, LicenseRuntimeStatus, TextModelConfig, TextModelProfiles, TextModelProvider, UpdateChannel, VisionModelConfig, VisionModelProfiles, VisionModelProvider } from '../../../shared/types';
 import type { SettingsPageState } from '../types';
 
-type SettingsTab = 'general' | 'text-model' | 'image-model' | 'components' | 'agent' | 'about';
+type SettingsTab = 'general' | 'text-model' | 'image-model' | 'vision-model' | 'components' | 'agent' | 'about';
 type UpdateStatus = 'idle' | 'checking' | 'downloading' | 'downloaded' | 'error' | 'disabled';
 type AgentSelfCheckUiStatus = 'untested' | 'checking' | 'normal' | 'busy' | 'error';
 
@@ -14,6 +14,7 @@ const settingsTabs: Array<{ id: SettingsTab; label: string }> = [
   { id: 'general', label: '通用' },
   { id: 'text-model', label: '文本模型' },
   { id: 'image-model', label: '生图模型' },
+  { id: 'vision-model', label: '视觉模型' },
   { id: 'components', label: '组件设置' },
   { id: 'agent', label: '智能体配置' },
   { id: 'about', label: '关于' },
@@ -478,6 +479,202 @@ function formatImageTestTime(value?: string) {
   return date.toLocaleString('zh-CN', { hour12: false });
 }
 
+const visionProviders: Array<{ value: VisionModelProvider; label: string }> = [
+  { value: 'jinlong', label: '金龙中转站【推荐】' },
+  { value: 'volcengine', label: '火山方舟' },
+  { value: 'deepseek', label: 'DeepSeek' },
+  { value: 'openai', label: 'OpenAI' },
+  { value: 'custom', label: '自定义 OpenAI-like' },
+];
+
+const DEFAULT_VISION_CONCURRENCY_LIMIT = 2;
+
+const visionProviderDefaults: VisionModelProfiles = {
+  jinlong: {
+    provider: 'jinlong',
+    base_url: 'https://jlaudeapi.com/v1',
+    api_key: '',
+    model_name: 'gpt-4o-mini',
+    request_mode: 'normal',
+    concurrency_limit: DEFAULT_VISION_CONCURRENCY_LIMIT,
+    context_length_limit: 0,
+    status: 'untested',
+    tested_at: '',
+    last_error: '',
+  },
+  volcengine: {
+    provider: 'volcengine',
+    base_url: 'https://ark.cn-beijing.volces.com/api/v3',
+    api_key: '',
+    model_name: 'doubao-vision-pro-32k',
+    request_mode: 'stream',
+    concurrency_limit: DEFAULT_VISION_CONCURRENCY_LIMIT,
+    context_length_limit: 0,
+    status: 'untested',
+    tested_at: '',
+    last_error: '',
+  },
+  deepseek: {
+    provider: 'deepseek',
+    base_url: 'https://api.deepseek.com',
+    api_key: '',
+    model_name: '',
+    request_mode: 'stream',
+    concurrency_limit: DEFAULT_VISION_CONCURRENCY_LIMIT,
+    context_length_limit: 0,
+    status: 'untested',
+    tested_at: '',
+    last_error: '',
+  },
+  openai: {
+    provider: 'openai',
+    base_url: 'https://api.openai.com/v1',
+    api_key: '',
+    model_name: 'gpt-4o-mini',
+    request_mode: 'stream',
+    concurrency_limit: DEFAULT_VISION_CONCURRENCY_LIMIT,
+    context_length_limit: 0,
+    status: 'untested',
+    tested_at: '',
+    last_error: '',
+  },
+  custom: {
+    provider: 'custom',
+    base_url: '',
+    api_key: '',
+    model_name: '',
+    request_mode: 'stream',
+    concurrency_limit: DEFAULT_VISION_CONCURRENCY_LIMIT,
+    context_length_limit: 0,
+    status: 'untested',
+    tested_at: '',
+    last_error: '',
+  },
+};
+
+const visionProviderApiKeyUrls: Record<VisionModelProvider, string> = {
+  jinlong: 'https://s.markup.com.cn/jl',
+  volcengine: 'https://console.volcengine.com/ark/region:ark+cn-beijing/apiKey',
+  deepseek: 'https://platform.deepseek.com/api_keys',
+  openai: 'https://platform.openai.com/api-keys',
+  custom: '',
+};
+
+const visionProviderLabels: Record<VisionModelProvider, string> = {
+  jinlong: '金龙中转站',
+  volcengine: '火山方舟',
+  deepseek: 'DeepSeek',
+  openai: 'OpenAI',
+  custom: '自定义视觉服务',
+};
+
+function getVisionBaseUrlDescription(provider: VisionModelProvider) {
+  if (provider === 'jinlong') return '金龙中转站 OpenAI 兼容接口地址（支持视觉输入）';
+  if (provider === 'volcengine') return '火山方舟 OpenAI 兼容接口地址（doubao-vision 等）';
+  if (provider === 'deepseek') return 'DeepSeek OpenAI 兼容接口地址';
+  if (provider === 'openai') return 'OpenAI Vision 接口地址';
+  return '填写兼容 OpenAI /chat/completions 且支持图片输入的接口地址';
+}
+
+function getVisionApiKeyDescription(provider: VisionModelProvider) {
+  const label = visionProviderLabels[provider];
+  if (provider === 'custom') return '用于调用自定义 OpenAI-like 视觉接口';
+  return `用于调用${label}视觉理解接口`;
+}
+
+function getVisionModelDescription(provider: VisionModelProvider) {
+  const label = visionProviderLabels[provider];
+  if (provider === 'custom') return '填写自定义接口支持的视觉模型名称';
+  return `填写${label}已开通的视觉理解模型名称`;
+}
+
+function getVisionModelPlaceholder(provider: VisionModelProvider) {
+  const label = visionProviderLabels[provider];
+  if (provider === 'custom') return '请输入支持图片输入的 OpenAI-like 模型名称';
+  return `请输入${label}视觉模型名称`;
+}
+
+function createDefaultVisionModelProfiles(): VisionModelProfiles {
+  return visionProviders.reduce((profiles, provider) => ({
+    ...profiles,
+    [provider.value]: { ...visionProviderDefaults[provider.value] },
+  }), {} as VisionModelProfiles);
+}
+
+function normalizeVisionConcurrencyLimit(value?: number | string): number {
+  const number = Number(value);
+  return Number.isFinite(number) && number > 0 ? Math.round(number) : DEFAULT_VISION_CONCURRENCY_LIMIT;
+}
+
+function parseVisionConcurrencyLimitInput(value: string): number | '' {
+  if (value === '') return '';
+  const number = Number(value);
+  return Number.isFinite(number) ? Math.max(1, Math.round(number)) : '';
+}
+
+function normalizeVisionModelProfile(provider: VisionModelProvider, profile?: Partial<VisionModelConfig>): VisionModelConfig {
+  const defaults = visionProviderDefaults[provider];
+  const useProviderDefaultVisionModel = provider === 'jinlong' && !String(profile?.model_name ?? '').trim();
+  return {
+    provider,
+    base_url: provider === 'custom' ? profile?.base_url ?? defaults.base_url : defaults.base_url,
+    api_key: profile?.api_key ?? defaults.api_key,
+    model_name: useProviderDefaultVisionModel ? defaults.model_name : profile?.model_name ?? defaults.model_name,
+    request_mode: normalizeAiRequestMode(useProviderDefaultVisionModel ? defaults.request_mode : profile?.request_mode ?? defaults.request_mode),
+    concurrency_limit: normalizeVisionConcurrencyLimit(profile?.concurrency_limit ?? defaults.concurrency_limit),
+    context_length_limit: profile?.context_length_limit ?? defaults.context_length_limit,
+    status: useProviderDefaultVisionModel ? defaults.status : profile?.status ?? defaults.status,
+    tested_at: useProviderDefaultVisionModel ? defaults.tested_at : profile?.tested_at ?? defaults.tested_at,
+    last_error: useProviderDefaultVisionModel ? defaults.last_error : profile?.last_error ?? defaults.last_error,
+  };
+}
+
+function normalizeVisionModelProfiles(profiles?: Partial<VisionModelProfiles>): VisionModelProfiles {
+  return visionProviders.reduce((nextProfiles, provider) => ({
+    ...nextProfiles,
+    [provider.value]: normalizeVisionModelProfile(provider.value, profiles?.[provider.value]),
+  }), {} as VisionModelProfiles);
+}
+
+function visionProfileFromState(visionModel: SettingsPageState['visionModel']): VisionModelConfig {
+  return {
+    provider: visionModel.provider,
+    base_url: visionModel.provider === 'custom' ? visionModel.base_url || '' : visionProviderDefaults[visionModel.provider].base_url,
+    api_key: visionModel.api_key,
+    model_name: visionModel.model_name,
+    request_mode: visionModel.request_mode,
+    concurrency_limit: normalizeVisionConcurrencyLimit(visionModel.concurrency_limit),
+    context_length_limit: visionModel.context_length_limit ?? 0,
+    status: visionModel.status || 'untested',
+    tested_at: visionModel.tested_at || '',
+    last_error: visionModel.last_error || '',
+  };
+}
+
+const visionStatusMeta: Record<ImageModelStatus, { label: string; description: string }> = {
+  untested: {
+    label: '未测试',
+    description: '请点击测试确认当前视觉模型可读图，评标开启视觉时会调用此模型识别标书图片。',
+  },
+  available: {
+    label: '可用',
+    description: '当前视觉模型已通过测试，开启视觉后评标会分析标书图片。',
+  },
+  unavailable: {
+    label: '不可用',
+    description: '当前视觉模型测试失败，请检查 Base URL、API Key 与模型名称。',
+  },
+};
+
+function resetVisionModelStatus(visionModel: SettingsPageState['visionModel']): SettingsPageState['visionModel'] {
+  return {
+    ...visionModel,
+    status: 'untested',
+    tested_at: '',
+    last_error: '',
+  };
+}
+
 const fileParserProviders: Array<{ value: FileParserProvider; label: string }> = [
   { value: 'local', label: '本地解析' },
   { value: 'mineru-accurate-api', label: 'MinerU-精准解析 API' },
@@ -539,6 +736,11 @@ const initialState: SettingsPageState = {
     ...imageProviderDefaults.jinlong,
   },
   imageModelProfiles: createDefaultImageModelProfiles(),
+  visionModel: {
+    ...visionProviderDefaults.jinlong,
+  },
+  visionModelProfiles: createDefaultVisionModelProfiles(),
+  visionEnabled: false,
   components: {
     file_parser: {
       provider: 'local',
@@ -569,11 +771,13 @@ function SettingsPage({ onDeveloperModeChange }: SettingsPageProps) {
   const [textModels, setTextModels] = useState<string[]>([]);
   const [reasoningEfforts, setReasoningEfforts] = useState<string[]>([]);
   const [imageModels, setImageModels] = useState<string[]>([]);
-  const [loadingModels, setLoadingModels] = useState<'text' | 'image' | null>(null);
+  const [visionModels, setVisionModels] = useState<string[]>([]);
+  const [loadingModels, setLoadingModels] = useState<'text' | 'image' | 'vision' | null>(null);
   const [loadingReasoningEfforts, setLoadingReasoningEfforts] = useState(false);
   const [loadingContextLength, setLoadingContextLength] = useState(false);
   const [testingTextModel, setTestingTextModel] = useState(false);
   const [testingImageModel, setTestingImageModel] = useState(false);
+  const [testingVisionModel, setTestingVisionModel] = useState(false);
   const textModelBusy = loadingModels === 'text' || loadingReasoningEfforts || loadingContextLength || testingTextModel;
   const [imageTestPreview, setImageTestPreview] = useState<{ src: string; title: string } | null>(null);
   const [appVersion, setAppVersion] = useState('');
@@ -640,6 +844,9 @@ function SettingsPage({ onDeveloperModeChange }: SettingsPageProps) {
       const imageModelProfiles = normalizeImageModelProfiles(config.image_model_profiles);
       const activeImageProfile = normalizeImageModelProfile(config.image_model.provider, config.image_model);
       imageModelProfiles[activeImageProfile.provider] = activeImageProfile;
+      const visionModelProfiles = normalizeVisionModelProfiles(config.vision_model_profiles);
+      const activeVisionProfile = normalizeVisionModelProfile(config.vision_model?.provider || 'custom', config.vision_model || {});
+      visionModelProfiles[activeVisionProfile.provider] = activeVisionProfile;
 
       setState((prev) => ({
         ...prev,
@@ -650,6 +857,9 @@ function SettingsPage({ onDeveloperModeChange }: SettingsPageProps) {
         textModelProfiles,
         imageModel: activeImageProfile,
         imageModelProfiles,
+        visionModel: activeVisionProfile,
+        visionModelProfiles,
+        visionEnabled: Boolean(config.vision_enabled),
         components: normalizeComponentsState(config.components),
         agentModeScenarios: normalizeAgentModeScenarios(config.agent_mode_scenarios),
         general: {
@@ -680,12 +890,19 @@ function SettingsPage({ onDeveloperModeChange }: SettingsPageProps) {
     [state.imageModel.provider]: imageProfileFromState(state.imageModel),
   });
 
+  const getCurrentVisionModelProfiles = (): VisionModelProfiles => ({
+    ...state.visionModelProfiles,
+    [state.visionModel.provider]: visionProfileFromState(state.visionModel),
+  });
+
   const createClientConfig = (options: { includeAgentSettings?: boolean } = {}): ClientConfig => {
     const textModelProfiles = getCurrentTextModelProfiles();
     const activeTextProfile = textModelProfiles[state.textModel.provider]
       || normalizeTextModelProfile(state.textModel.provider);
     const imageModelProfiles = getCurrentImageModelProfiles();
     const activeImageProfile = imageModelProfiles[state.imageModel.provider];
+    const visionModelProfiles = getCurrentVisionModelProfiles();
+    const activeVisionProfile = visionModelProfiles[state.visionModel.provider];
     const persistedAgentModeScenarios = savedConfig
       ? normalizeAgentModeScenarios(savedConfig.agent_mode_scenarios)
       : state.agentModeScenarios;
@@ -704,6 +921,9 @@ function SettingsPage({ onDeveloperModeChange }: SettingsPageProps) {
       request_mode: activeTextProfile.request_mode,
       image_model: activeImageProfile,
       image_model_profiles: imageModelProfiles,
+      vision_model: activeVisionProfile,
+      vision_model_profiles: visionModelProfiles,
+      vision_enabled: state.visionEnabled,
       components: componentsFromState(state.components),
       agent_mode_scenarios: options.includeAgentSettings ? state.agentModeScenarios : persistedAgentModeScenarios,
       ...(options.includeAgentSettings
@@ -806,6 +1026,38 @@ function SettingsPage({ onDeveloperModeChange }: SettingsPageProps) {
         [prev.imageModel.provider]: imageProfileFromState(prev.imageModel),
       },
       imageModel: normalizeImageModelProfile(provider, prev.imageModelProfiles[provider]),
+    }));
+  };
+
+  const updateVisionModelConfig = (partial: Partial<Omit<SettingsPageState['visionModel'], 'provider'>>, options: { clearModels?: boolean } = {}) => {
+    if (options.clearModels) {
+      setVisionModels([]);
+    }
+
+    setState((prev) => ({
+      ...prev,
+      ...(() => {
+        const visionModel = resetVisionModelStatus({ ...prev.visionModel, ...partial });
+        return {
+          visionModel,
+          visionModelProfiles: {
+            ...prev.visionModelProfiles,
+            [prev.visionModel.provider]: visionProfileFromState(visionModel),
+          },
+        };
+      })(),
+    }));
+  };
+
+  const updateVisionModelProvider = (provider: VisionModelProvider) => {
+    setVisionModels([]);
+    setState((prev) => ({
+      ...prev,
+      visionModelProfiles: {
+        ...prev.visionModelProfiles,
+        [prev.visionModel.provider]: visionProfileFromState(prev.visionModel),
+      },
+      visionModel: normalizeVisionModelProfile(provider, prev.visionModelProfiles[provider]),
     }));
   };
 
@@ -965,6 +1217,23 @@ function SettingsPage({ onDeveloperModeChange }: SettingsPageProps) {
       }
     } catch (error) {
       showToast(error instanceof Error ? error.message : '打开生图服务 API Key 获取页面失败', 'error');
+    }
+  };
+
+  const openVisionProviderApiKeyPage = async () => {
+    const url = visionProviderApiKeyUrls[state.visionModel.provider];
+    if (!url) {
+      showToast('自定义视觉服务没有预置 API Key 获取页面', 'info');
+      return;
+    }
+
+    try {
+      const result = await window.yibiao?.openExternal(url);
+      if (result && !result.success) {
+        showToast(result.message || '打开视觉服务 API Key 获取页面失败', 'error');
+      }
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : '打开视觉服务 API Key 获取页面失败', 'error');
     }
   };
 
@@ -1140,6 +1409,132 @@ function SettingsPage({ onDeveloperModeChange }: SettingsPageProps) {
       showToast(message, 'error');
     } finally {
       setTestingImageModel(false);
+    }
+  };
+
+  const saveVisionConfig = async () => {
+    await saveClientConfig(createClientConfig());
+  };
+
+  const fetchVisionModels = async () => {
+    const providerLabel = visionProviderLabels[state.visionModel.provider];
+    try {
+      setLoadingModels('vision');
+      const baseUrl = (state.visionModel.provider === 'custom'
+        ? state.visionModel.base_url
+        : (visionProviderDefaults[state.visionModel.provider].base_url || '')) || '';
+
+      if (!state.visionModel.api_key) {
+        setVisionModels([]);
+        showToast(`请先填写${providerLabel} API Key`, 'info');
+        return;
+      }
+
+      if (!baseUrl.trim()) {
+        setVisionModels([]);
+        showToast(`请先填写${providerLabel} Base URL`, 'info');
+        return;
+      }
+
+      const config = createClientConfig();
+      const result = await window.yibiao?.config.listModels({
+        ...config,
+        api_key: state.visionModel.api_key,
+        base_url: baseUrl,
+        model_name: state.visionModel.model_name,
+      });
+      const models = result?.models || [];
+      setVisionModels(models);
+      if (result?.success && models.length > 0) {
+        setState((prev) => ({
+          ...prev,
+          ...(() => {
+            const visionModel = models.includes(prev.visionModel.model_name)
+              ? prev.visionModel
+              : resetVisionModelStatus({ ...prev.visionModel, model_name: models[0] });
+            return {
+              visionModel,
+              visionModelProfiles: {
+                ...prev.visionModelProfiles,
+                [prev.visionModel.provider]: visionProfileFromState(visionModel),
+              },
+            };
+          })(),
+        }));
+      }
+      showToast(result?.message || `获取到 ${models.length} 个${providerLabel}模型`, result?.success ? 'success' : 'info');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : `获取${providerLabel}模型列表失败`, 'error');
+    } finally {
+      setLoadingModels(null);
+    }
+  };
+
+  const testVisionConfig = async () => {
+    try {
+      setTestingVisionModel(true);
+      const config = createClientConfig();
+      const result = await window.yibiao?.ai.testVisionModel(config);
+      if (!result?.success) {
+        throw new Error(result?.message || '视觉模型测试失败');
+      }
+      const testedVisionModel: VisionModelConfig = {
+        ...config.vision_model,
+        status: 'available',
+        tested_at: new Date().toISOString(),
+        last_error: '',
+      };
+      const testedConfig: ClientConfig = {
+        ...config,
+        vision_model: testedVisionModel,
+        vision_model_profiles: {
+          ...config.vision_model_profiles,
+          [testedVisionModel.provider]: testedVisionModel,
+        },
+      };
+      await window.yibiao?.config.save(testedConfig);
+      setState((prev) => ({
+        ...prev,
+        visionModel: testedConfig.vision_model,
+        visionModelProfiles: {
+          ...prev.visionModelProfiles,
+          [testedConfig.vision_model.provider]: visionProfileFromState(testedConfig.vision_model),
+        },
+      }));
+      setSavedConfig(testedConfig);
+      trackConfigUsage({}, testedConfig);
+      showToast(result?.message || '视觉模型测试成功', 'success');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '视觉模型测试失败';
+      const config = createClientConfig();
+      const failedVisionModel: VisionModelConfig = {
+        ...config.vision_model,
+        status: 'unavailable',
+        tested_at: new Date().toISOString(),
+        last_error: message,
+      };
+      const failedConfig: ClientConfig = {
+        ...config,
+        vision_model: failedVisionModel,
+        vision_model_profiles: {
+          ...config.vision_model_profiles,
+          [failedVisionModel.provider]: failedVisionModel,
+        },
+      };
+      await window.yibiao?.config.save(failedConfig).catch(() => undefined);
+      setState((prev) => ({
+        ...prev,
+        visionModel: failedConfig.vision_model,
+        visionModelProfiles: {
+          ...prev.visionModelProfiles,
+          [failedConfig.vision_model.provider]: visionProfileFromState(failedConfig.vision_model),
+        },
+      }));
+      setSavedConfig(failedConfig);
+      trackConfigUsage({}, failedConfig);
+      showToast(message, 'error');
+    } finally {
+      setTestingVisionModel(false);
     }
   };
 
@@ -1377,6 +1772,18 @@ function SettingsPage({ onDeveloperModeChange }: SettingsPageProps) {
       });
     }
 
+    if (activeTab === 'vision-model') {
+      return JSON.stringify({
+        provider: state.visionModel.provider,
+        profiles: getCurrentVisionModelProfiles(),
+        enabled: Boolean(state.visionEnabled),
+      }) !== JSON.stringify({
+        provider: savedConfig.vision_model?.provider || 'custom',
+        profiles: normalizeVisionModelProfiles(savedConfig.vision_model_profiles),
+        enabled: Boolean(savedConfig.vision_enabled),
+      });
+    }
+
     if (activeTab === 'components') {
       return JSON.stringify(componentsFromState(state.components)) !== JSON.stringify(normalizeComponentsState(savedConfig.components));
     }
@@ -1483,6 +1890,10 @@ function SettingsPage({ onDeveloperModeChange }: SettingsPageProps) {
       await saveImageConfig();
       return;
     }
+    if (activeTab === 'vision-model') {
+      await saveVisionConfig();
+      return;
+    }
     if (activeTab === 'components') {
       await saveComponentsConfig();
       return;
@@ -1492,11 +1903,14 @@ function SettingsPage({ onDeveloperModeChange }: SettingsPageProps) {
     }
   };
 
-  const canSaveActiveTab = activeTab === 'general' || activeTab === 'text-model' || activeTab === 'image-model' || activeTab === 'components' || activeTab === 'agent';
+  const canSaveActiveTab = activeTab === 'general' || activeTab === 'text-model' || activeTab === 'image-model' || activeTab === 'vision-model' || activeTab === 'components' || activeTab === 'agent';
   const activeTabDirty = isActiveTabDirty();
   const currentTextProviderDefault = textProviderDefaults[state.textModel.provider];
   const imageModelStatus: ImageModelStatus = state.imageModel.status || 'untested';
   const currentImageStatus = imageStatusMeta[imageModelStatus];
+  const visionStatus: ImageModelStatus = state.visionModel.status || 'untested';
+  const currentVisionStatus = visionStatusMeta[visionStatus];
+  const visionTestTime = formatImageTestTime(state.visionModel.tested_at);
   const currentAgentSelfCheckStatus = agentSelfCheckStatusMeta[agentSelfCheckStatus];
   const imageTestTime = formatImageTestTime(state.imageModel.tested_at);
   const settingsToolbarGroups: FloatingToolbarGroup[] = canSaveActiveTab
@@ -2031,6 +2445,147 @@ function SettingsPage({ onDeveloperModeChange }: SettingsPageProps) {
               <img src={imageTestPreview.src} alt="生图模型测试结果" />
             </div>
           )}
+        </section>
+      )}
+
+      {activeTab === 'vision-model' && (
+        <section className="settings-page-section">
+          <label className="settings-row">
+            <div className="settings-row-copy">
+              <strong>开启视觉</strong>
+              <span>开启后逐项评标会把标书里的图片发给视觉模型识别，并将图片内容纳入评分证据</span>
+            </div>
+            <AppSwitch
+              aria-label="开启视觉模型"
+              checked={state.visionEnabled}
+              onCheckedChange={(enabled) => setState((prev) => ({ ...prev, visionEnabled: enabled }))}
+            />
+          </label>
+          <div className={`image-model-status is-${visionStatus}`}>
+            <div>
+              <strong>接口状态：{currentVisionStatus.label}</strong>
+              <span>{currentVisionStatus.description}</span>
+              {visionTestTime && <small>最近测试：{visionTestTime}</small>}
+              {visionStatus === 'unavailable' && state.visionModel.last_error && <small>失败原因：{state.visionModel.last_error}</small>}
+            </div>
+            <em>{currentVisionStatus.label}</em>
+          </div>
+          <div className="settings-group-title">服务商配置</div>
+          <div className="settings-list">
+            <label className="settings-row">
+              <div className="settings-row-copy">
+                <strong>服务提供商</strong>
+                <span>视觉模型负责理解图片内容；如需自定义接口请选择「自定义 OpenAI-like」</span>
+              </div>
+              <select
+                value={state.visionModel.provider}
+                onChange={(event) => {
+                  const provider = event.target.value as VisionModelProvider;
+                  updateVisionModelProvider(provider);
+                }}
+              >
+                {visionProviders.map((provider) => (
+                  <option value={provider.value} key={provider.value}>{provider.label}</option>
+                ))}
+              </select>
+            </label>
+            <label className="settings-row">
+              <div className="settings-row-copy">
+                <strong>Base URL</strong>
+                <span>{getVisionBaseUrlDescription(state.visionModel.provider)}</span>
+              </div>
+              <input
+                type="text"
+                value={state.visionModel.base_url || ''}
+                placeholder={state.visionModel.provider === 'custom' ? 'https://api.example.com/v1' : visionProviderDefaults[state.visionModel.provider].base_url}
+                onChange={(event) => updateVisionModelConfig({ base_url: event.target.value }, { clearModels: true })}
+                disabled={state.visionModel.provider !== 'custom'}
+              />
+            </label>
+            <label className="settings-row">
+              <div className="settings-row-copy">
+                <strong>API Key</strong>
+                <span>{getVisionApiKeyDescription(state.visionModel.provider)}</span>
+              </div>
+              <InputWithAction
+                type="password"
+                value={state.visionModel.api_key}
+                placeholder="请输入视觉模型 API Key"
+                onChange={(event) => updateVisionModelConfig({ api_key: event.target.value }, { clearModels: true })}
+                actionLabel="获取"
+                actionTitle="打开当前视觉服务商的 API Key 获取页面"
+                onAction={() => { void openVisionProviderApiKeyPage(); }}
+              />
+            </label>
+            <label className="settings-row">
+              <div className="settings-row-copy">
+                <strong>模型名称</strong>
+                <span>{getVisionModelDescription(state.visionModel.provider)}</span>
+              </div>
+              <div className="settings-control-with-action">
+                {visionModels.length > 0 ? (
+                  <select
+                    value={state.visionModel.model_name}
+                    onChange={(event) => updateVisionModelConfig({ model_name: event.target.value })}
+                  >
+                    {visionModels.map((model) => <option value={model} key={model}>{model}</option>)}
+                  </select>
+                ) : (
+                  <input
+                    type="text"
+                    value={state.visionModel.model_name}
+                    placeholder={getVisionModelPlaceholder(state.visionModel.provider)}
+                    onChange={(event) => updateVisionModelConfig({ model_name: event.target.value })}
+                  />
+                )}
+                <button
+                  type="button"
+                  className="inline-action"
+                  onClick={fetchVisionModels}
+                  disabled={loadingModels === 'vision'}
+                >
+                  {loadingModels === 'vision' && <InlineSpinner />}
+                  {loadingModels === 'vision' ? '获取中' : '获取'}
+                </button>
+                <button type="button" className="inline-action" onClick={testVisionConfig} disabled={testingVisionModel}>
+                  {testingVisionModel && <InlineSpinner />}
+                  {testingVisionModel ? '测试中' : '测试'}
+                </button>
+              </div>
+            </label>
+          </div>
+
+          <div className="settings-group-title">高级参数</div>
+          <div className="settings-list">
+            <label className="settings-row">
+              <div className="settings-row-copy">
+                <strong>并发上限</strong>
+                <span>视觉请求同时执行的最大数量，超出后自动排队</span>
+              </div>
+              <input
+                type="number"
+                min={1}
+                step={1}
+                value={state.visionModel.concurrency_limit}
+                placeholder="2"
+                onChange={(event) => updateVisionModelConfig({ concurrency_limit: parseVisionConcurrencyLimitInput(event.target.value) })}
+              />
+            </label>
+            <label className="settings-row">
+              <div className="settings-row-copy">
+                <strong>请求方式</strong>
+                <span>流式请求只影响后端调用方式，评标仍等待完整结果后继续</span>
+              </div>
+              <select
+                value={state.visionModel.request_mode}
+                onChange={(event) => updateVisionModelConfig({ request_mode: event.target.value as AiRequestMode })}
+              >
+                {aiRequestModeOptions.map((option) => (
+                  <option value={option.value} key={option.value}>{option.label}</option>
+                ))}
+              </select>
+            </label>
+          </div>
         </section>
       )}
 

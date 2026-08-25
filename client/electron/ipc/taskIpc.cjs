@@ -45,6 +45,14 @@ function registerTaskIpc({ taskService }) {
     taskService.subscribe(event.sender);
     return taskService.startDuplicateAnalysis(payload);
   });
+  ipcMain.handle('tasks:start-evaluation-framework-extraction', (event, payload) => {
+    taskService.subscribe(event.sender);
+    return taskService.startFrameworkExtraction(payload);
+  });
+  ipcMain.handle('tasks:start-evaluation-run', (event, payload) => {
+    taskService.subscribe(event.sender);
+    return taskService.startEvaluationRun(payload);
+  });
   ipcMain.handle('tasks:get-active', (event) => {
     taskService.subscribe(event.sender);
     return taskService.getActiveTasks();

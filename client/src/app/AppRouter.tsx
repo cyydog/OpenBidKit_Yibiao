@@ -11,7 +11,7 @@ import MyTemplatesPage from '../features/export-format/pages/MyTemplatesPage';
 import DuplicateCheckPage from '../features/duplicate-check/pages/DuplicateCheckPage';
 import KnowledgeBasePage from '../features/knowledge-base/pages/KnowledgeBasePage';
 import RejectionCheckPage from '../features/rejection-check/pages/RejectionCheckPage';
-import ResourcesPage from '../features/resources/pages/ResourcesPage';
+import AiEvaluationPage from '../features/ai-evaluation/pages/AiEvaluationPage';
 import SettingsPage from '../features/settings/pages/SettingsPage';
 import TechnicalPlanHome from '../features/technical-plan/pages/TechnicalPlanHome';
 import SecondaryMenuPage from '../shared/ui/SecondaryMenuPage';
@@ -51,12 +51,12 @@ function AppRouter({ activeSection, developerMode, onDeveloperModeChange, onSect
       return <BusinessBidPage />;
     case 'document-knowledge-base':
       return <KnowledgeBasePage />;
-    case 'resources':
-      return <ResourcesPage />;
     case 'duplicate-check':
       return <DuplicateCheckPage />;
     case 'rejection-check':
       return <RejectionCheckPage />;
+    case 'ai-evaluation':
+      return <AiEvaluationPage />;
     case 'my-templates':
       return editingTemplateId
         ? <ExportFormatPage mode="edit" templateId={editingTemplateId} onBack={() => setEditingTemplateId(null)} />

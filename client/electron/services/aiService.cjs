@@ -1,7 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { getGeneratedImagesDir } = require('../utils/paths.cjs');
+const { getGeneratedImagesDir, getImportedImagesDir } = require('../utils/paths.cjs');
 const { createDeveloperLogger } = require('../utils/developerLog.cjs');
 const { createAiRequestQueue } = require('../utils/aiRequestQueue.cjs');
 const {
@@ -1312,6 +1312,203 @@ async function chatWithConfig(app, config, request) {
   }
 }
 
+// 128x128 红色 PNG：作为视觉模型连通性测试的最小图片。
+// 尺寸必须大于 28x28，否则部分提供方（如 DeepSeek OCR 视觉模型）会拒绝请求。
+// 128x128 红色 PNG：作为视觉模型连通性测试的图片。
+// 尺寸需大于 28x28（DeepSeek OCR 视觉模型会拒绝过小图片），且必须为完整有效的 PNG。
+const VISION_TEST_IMAGE_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAIAAABMXPacAAAAyElEQVR42u3RMQ0AAAzDsEIsfyi7BmM7LAVBnGl1WCwAAEAAAAgAAAEAIAAABACAAAAQAAACAEAAAAgAAAEAIAAABACAAAAQAAACAEAAAAgAAAEAIAAABACAAAAQAAACAEAAAAgAAAEAIAAABACAAAAQAAAAXAAAQAAACAAAAQAgAAAEAIAAABAAAAIAQAAACAAAAQAgAAAEAIAAABAAAAIAQAAACAAAAQAgAAAEAIAAABAAAAIAQAAACAAAAQAgAAAEAIAAfGgBdUOF+8thqd0AAAAASUVORK5CYII=';
+
+const VISION_IMAGE_MIME_BY_EXT = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.bmp': 'image/bmp',
+  '.webp': 'image/webp',
+};
+
+// 把 yibiao-asset://imported-images/<batchId>/<file> 解析为本地 base64 data URL。
+// 与 main.cjs:255-261 的资产协议映射保持一致（imported-images -> getImportedImagesDir）。
+function resolveImportedImageToDataUrl(app, url) {
+  const raw = String(url || '').trim();
+  if (!raw) return null;
+  let parsed;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== 'yibiao-asset:' || parsed.hostname !== 'imported-images') {
+    return null;
+  }
+  const relativePath = decodeURIComponent(parsed.pathname.replace(/^\/+/, ''));
+  if (!relativePath) return null;
+  const baseDir = path.resolve(getImportedImagesDir(app));
+  const filePath = path.resolve(baseDir, relativePath);
+  if (filePath !== baseDir && !filePath.startsWith(`${baseDir}${path.sep}`)) {
+    return null;
+  }
+  if (!fs.existsSync(filePath)) return null;
+  let buffer;
+  try {
+    buffer = fs.readFileSync(filePath);
+  } catch {
+    return null;
+  }
+  const mime = VISION_IMAGE_MIME_BY_EXT[path.extname(filePath).toLowerCase()] || 'image/png';
+  return `data:${mime};base64,${buffer.toString('base64')}`;
+}
+
+// OpenAI 兼容视觉请求体：content 可为字符串，或 [{type:'text'},{type:'image_url'}] 数组。
+function buildVisionChatRequestBody(visionConfig, request, options = {}) {
+  const messages = Array.isArray(request.messages) ? request.messages : [];
+  const body = {
+    model: String(visionConfig.model_name || ''),
+    messages,
+  };
+  if (options.stream) {
+    body.stream = true;
+  }
+  if (request.response_format && !options.omitResponseFormat) {
+    body.response_format = request.response_format;
+  }
+  return body;
+}
+
+async function requestVisionAi(app, visionConfig, requestBody, options = {}) {
+  if (options.requestMode === 'stream') {
+    const response = await fetch(`${trimBaseUrl(visionConfig.base_url)}/chat/completions`, {
+      method: 'POST',
+      headers: createHeaders(visionConfig.api_key),
+      body: JSON.stringify(requestBody),
+      signal: options.signal,
+    });
+    await ensureTextAiResponseOk(response, '视觉模型请求失败');
+    const streamData = await readOpenAIChatStream(response);
+    return { ...streamData, content: streamData.content || '', responseData: streamData.responseData };
+  }
+  return requestTextAiNormal({}, { ...visionConfig, base_url: visionConfig.base_url }, requestBody, { signal: options.signal });
+}
+
+async function chatVisionWithConfig(app, visionConfig, request) {
+  if (!visionConfig.api_key) {
+    throw new Error('请先在设置中配置视觉模型 API Key');
+  }
+  if (!visionConfig.model_name) {
+    throw new Error('请先在设置中配置视觉模型名称');
+  }
+  requireBaseUrl(visionConfig.base_url, '请先在设置中配置视觉模型 Base URL');
+
+  const requestId = createRequestId();
+  const logTitle = resolveAiLogTitle(request, '视觉请求');
+  const requestMode = normalizeTextRequestMode(visionConfig);
+  let requestBody = buildVisionChatRequestBody(visionConfig, request, { stream: requestMode === 'stream' });
+  let responseData = null;
+  let errorMessage = '';
+  let analyticsTracked = false;
+  const timeoutMs = normalizeRequestTimeoutMs(request);
+
+  try {
+    writeAiLog(app, visionConfig, {
+      request_id: requestId,
+      log_title: logTitle,
+      type: 'chat-pending',
+      request_mode: requestMode,
+      url: `${trimBaseUrl(visionConfig.base_url)}/chat/completions`,
+      request: requestBody,
+      status: 'pending',
+      created_at: new Date().toISOString(),
+    });
+    let result = null;
+    result = await runWithAiRetry(() => runWithOperationTimeout(async (signal) => {
+      try {
+        return await requestVisionAi(app, visionConfig, requestBody, { signal, requestMode });
+      } catch (error) {
+        if (!request.response_format || !error.responseFormatUnsupported) {
+          throw error;
+        }
+        requestBody = buildVisionChatRequestBody(visionConfig, request, { omitResponseFormat: true, stream: requestMode === 'stream' });
+        return requestVisionAi(app, visionConfig, requestBody, { signal, requestMode });
+      }
+    }, timeoutMs, request.signal));
+
+    responseData = result.responseData;
+    recordTextTokenStats(visionConfig, result.usage);
+    trackAiRequest(app, visionConfig, { ai_request_type: 'text', usage: result.usage });
+    analyticsTracked = true;
+    const content = result.content || '';
+    writeAiLog(app, visionConfig, {
+      request_id: requestId,
+      log_title: logTitle,
+      type: 'chat',
+      request_mode: requestMode,
+      url: `${trimBaseUrl(visionConfig.base_url)}/chat/completions`,
+      request: requestBody,
+      response: responseData,
+      content,
+      created_at: new Date().toISOString(),
+    });
+    return content;
+  } catch (error) {
+    errorMessage = error.name === 'AbortError'
+      ? request.timeout_message || `AI 请求超时（${timeoutMs / 1000} 秒）`
+      : error.message;
+    if (!analyticsTracked) {
+      recordTextTokenStats(visionConfig, null);
+      trackAiRequest(app, visionConfig, { ai_request_type: 'text' });
+      analyticsTracked = true;
+    }
+    writeAiLog(app, visionConfig, {
+      request_id: requestId,
+      log_title: logTitle,
+      type: 'chat-error',
+      request_mode: requestMode,
+      url: `${trimBaseUrl(visionConfig.base_url)}/chat/completions`,
+      request: requestBody,
+      response: getAiErrorLogResponse(error, responseData),
+      error: getAiErrorLogError(error, errorMessage),
+      created_at: new Date().toISOString(),
+    });
+    const wrappedError = new Error(errorMessage || '视觉请求失败');
+    if (error.status || error.statusCode) {
+      wrappedError.status = error.status || error.statusCode;
+      wrappedError.statusCode = error.status || error.statusCode;
+    }
+    copyRawAiErrorResponse(error, wrappedError);
+    copyAiRequestErrorMeta(error, wrappedError);
+    markAiRequestError(wrappedError, { retryable: false });
+    emitAiHttpErrorToWindows(wrappedError);
+    throw wrappedError;
+  }
+}
+
+async function collectVisionJsonResponse(app, visionConfig, request) {
+  const maxRetries = request.max_retries ?? 2;
+  const totalAttempts = maxRetries + 1;
+  let lastError = null;
+
+  for (let attempt = 0; attempt < totalAttempts; attempt += 1) {
+    const content = await chatVisionWithConfig(app, visionConfig, {
+      messages: request.messages,
+      response_format: request.response_format,
+      timeout_ms: request.timeout_ms,
+      timeout_message: request.timeout_message,
+      logTitle: resolveAiLogTitle(request, request.progressLabel || '视觉JSON结果'),
+      signal: request.signal,
+    });
+
+    try {
+      const parsed = parseJsonContent(content);
+      return normalizeJsonPayload(request, parsed);
+    } catch (error) {
+      lastError = error;
+      if (attempt === totalAttempts - 1) break;
+    }
+  }
+
+  throw new Error(lastError?.message || request.failureMessage || '视觉模型返回的 JSON 数据格式无效');
+}
+
 // 通过统一文本出口执行一次 Agent Chat Completions 请求，响应消费完成后才释放队列槽。
 async function runAgentChatCompletionWithConfig(app, config, request) {
   if (!config.api_key) {
@@ -1798,6 +1995,12 @@ function createAiService({ app, configStore }) {
       return configStore.load()?.image_model?.concurrency_limit;
     },
   });
+  const visionRequestQueue = createAiRequestQueue({
+    defaultLimit: 2,
+    getLimit() {
+      return configStore.load()?.vision_model?.concurrency_limit;
+    },
+  });
 
   function getQueueScopeId(request) {
     return String(request?.queueScopeId || request?.queue_scope_id || '').trim();
@@ -1826,6 +2029,10 @@ function createAiService({ app, configStore }) {
 
   function enqueueImageRequest(request, runner) {
     return imageRequestQueue.enqueue(runner, { scopeId: getQueueScopeId(request), signal: request?.signal });
+  }
+
+  function enqueueVisionRequest(request, runner) {
+    return visionRequestQueue.enqueue(runner, { scopeId: getQueueScopeId(request), signal: request?.signal });
   }
 
   const service = {
@@ -1865,6 +2072,68 @@ function createAiService({ app, configStore }) {
       }, { signal: request?.signal });
     },
 
+    getVisionEnabled() {
+      return Boolean(configStore.load()?.vision_enabled);
+    },
+
+    async testVisionModel(config) {
+      const visionConfig = config?.vision_model || {};
+      const trackedConfig = {
+        ...(config || {}),
+        vision_model: visionConfig,
+        analytics_client_id: config?.analytics_client_id || configStore.load().analytics_client_id,
+        analytics_created_at: config?.analytics_created_at || configStore.load().analytics_created_at,
+      };
+
+      if (!visionConfig.api_key) {
+        throw new Error('请先填写视觉模型 API Key');
+      }
+      if (!visionConfig.model_name) {
+        throw new Error('请先填写视觉模型名称');
+      }
+
+      const content = await chatVisionWithConfig(app, visionConfig, {
+        title: 'AI视觉模型测试',
+        messages: [
+          {
+            role: 'user',
+            content: [
+              { type: 'text', text: '请回复 OK' },
+              {
+                type: 'image_url',
+                image_url: {
+                  url: `data:image/png;base64,${VISION_TEST_IMAGE_PNG}`,
+                },
+              },
+            ],
+          },
+        ],
+      });
+
+      return {
+        success: true,
+        message: content ? `测试成功：模型已回复“${String(content).slice(0, 80)}”` : '测试成功：模型已接受图片并回复',
+      };
+    },
+
+    resolveImportedImageToDataUrl(url) {
+      return resolveImportedImageToDataUrl(app, url);
+    },
+
+    async chatVision(request) {
+      return enqueueVisionRequest(request, () => {
+        const config = configStore.load();
+        return chatVisionWithConfig(app, config.vision_model || {}, request);
+      });
+    },
+
+    async collectVisionJsonResponse(request) {
+      return enqueueVisionRequest(request, () => {
+        const config = configStore.load();
+        return collectVisionJsonResponse(app, config.vision_model || {}, request);
+      });
+    },
+
     async parseJsonResponseContent(request, content) {
       return enqueueTextRequest(request, () => {
         const config = configStore.load();
@@ -1873,12 +2142,13 @@ function createAiService({ app, configStore }) {
     },
 
     pauseQueueScope(scopeId) {
-      return textRequestQueue.pauseScope(scopeId) + imageRequestQueue.pauseScope(scopeId);
+      return textRequestQueue.pauseScope(scopeId) + imageRequestQueue.pauseScope(scopeId) + visionRequestQueue.pauseScope(scopeId);
     },
 
     resumeQueueScope(scopeId) {
       textRequestQueue.resumeScope(scopeId);
       imageRequestQueue.resumeScope(scopeId);
+      visionRequestQueue.resumeScope(scopeId);
     },
 
     getTextQueueStatus() {
@@ -1887,6 +2157,10 @@ function createAiService({ app, configStore }) {
 
     getImageQueueStatus() {
       return imageRequestQueue.getStatus();
+    },
+
+    getVisionQueueStatus() {
+      return visionRequestQueue.getStatus();
     },
 
     getTextTokenStats() {
@@ -1912,6 +2186,12 @@ function createAiService({ app, configStore }) {
         },
         collectJsonResponse(request) {
           return service.collectJsonResponse(withQueueScope(request, scopeId, signal));
+        },
+        chatVision(request) {
+          return service.chatVision(withQueueScope(request, scopeId, signal));
+        },
+        collectVisionJsonResponse(request) {
+          return service.collectVisionJsonResponse(withQueueScope(request, scopeId, signal));
         },
         parseJsonResponseContent(request, content) {
           return service.parseJsonResponseContent(withQueueScope(request, scopeId, signal), content);

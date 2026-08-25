@@ -3,6 +3,7 @@ import type { DuplicateCheckWorkspacePatch, DuplicateCheckWorkspaceState, FileSe
 import type { ClientConfig, ConfigSaveResult, ImageModelTestResult, ModelInfoResult, ModelListResult, UpdateChannel } from './config';
 import type { KnowledgeAnalysisSnapshot, KnowledgeBaseEvent, KnowledgeBaseIndex, KnowledgeBaseIndexMutationResult, KnowledgeBaseMutationResult, KnowledgeBaseRetryDocumentResult, KnowledgeBaseStartMatchingResult, KnowledgeBaseUploadResult, KnowledgeDocument, KnowledgeFolder, KnowledgeItem } from '../../features/knowledge-base/types';
 import type { RejectionCheckWorkspacePatch, RejectionCheckWorkspaceState, RejectionDocumentRole } from '../../features/rejection-check/types';
+import type { EvaluationWorkspaceState } from '../../features/ai-evaluation/types';
 import type { BidAnalysisMode, BidAnalysisTaskState, BidSectionMode, ContentGenerationOptions, ContentGenerationPlanState, ContentGenerationProgressDetail, ContentGenerationRuntimeState, ContentGenerationSectionState, DetectedBidSection, GlobalFactGroupState, SaveOutlineRequest, SaveOutlineSelectionRequest, TechnicalPlanState, TechnicalPlanStep, TechnicalPlanWorkflowKind } from '../../features/technical-plan/types';
 import type { ExportFormatConfig, ExportTemplateRecord } from './exportFormat';
 import type { OutlineData, OutlineExpansionMode, OutlineMode, OutlineWordControlOptions } from './outline';
@@ -20,7 +21,7 @@ export interface TaskEventTask {
   stats?: unknown;
 }
 
-export interface TaskEvent<TState = unknown, TRejectionCheckState = unknown, TDuplicateCheckState = unknown> {
+export interface TaskEvent<TState = unknown, TRejectionCheckState = unknown, TDuplicateCheckState = unknown, TAiEvaluationState = EvaluationWorkspaceState> {
   task: TaskEventTask;
   technicalPlan?: TState;
   technicalPlanPatch?: Partial<TechnicalPlanState>;
@@ -33,6 +34,8 @@ export interface TaskEvent<TState = unknown, TRejectionCheckState = unknown, TDu
   rejectionCheckPatch?: RejectionCheckWorkspacePatch;
   duplicateCheck?: TDuplicateCheckState;
   duplicateCheckPatch?: DuplicateCheckWorkspacePatch;
+  aiEvaluation?: TAiEvaluationState;
+  aiEvaluationPatch?: Partial<EvaluationWorkspaceState>;
 }
 
 export interface WordExportProgressEvent {
@@ -517,6 +520,7 @@ export interface YibiaoBridge {
     chat: (request: ChatCompletionRequest) => Promise<string>;
     requestJson: <TResult = unknown>(request: JsonCompletionRequest) => Promise<TResult>;
     testImageModel: (config: ClientConfig) => Promise<ImageModelTestResult>;
+    testVisionModel: (config: ClientConfig) => Promise<{ success: boolean; message: string }>;
     onHttpError: (callback: (event: AiHttpErrorPayload) => void) => () => void;
   };
   autoConfirmation: {
@@ -625,6 +629,17 @@ export interface YibiaoBridge {
     updateState: (partial: RejectionCheckWorkspacePatch) => Promise<void>;
     clear: () => Promise<{ success: boolean; message?: string }>;
   };
+  aiEvaluation: {
+    loadState: () => Promise<EvaluationWorkspaceState>;
+    importDocument: (role: import('../../features/ai-evaluation/types').EvaluationDocumentRole, filePaths?: string[]) => Promise<{ success: boolean; message?: string }>;
+    importTenderFromTechnicalPlan: () => Promise<{ success: boolean; message?: string }>;
+    importBidFromTechnicalPlan: () => Promise<{ success: boolean; message?: string }>;
+    removeDocument: (role: import('../../features/ai-evaluation/types').EvaluationDocumentRole) => Promise<{ success: boolean; message?: string }>;
+    updateState: (partial: Partial<EvaluationWorkspaceState>) => Promise<void>;
+    clear: () => Promise<{ success: boolean; message?: string }>;
+    readDocumentMarkdown: (id: string) => Promise<string>;
+    cancelTask: (taskType?: string) => Promise<{ success: boolean; message?: string }>;
+  };
   templates: {
     list: () => Promise<ExportTemplateRecord[]>;
     get: (templateId: string) => Promise<ExportTemplateRecord | null>;
@@ -644,7 +659,9 @@ export interface YibiaoBridge {
     startRejectionCheck: (payload: unknown) => Promise<unknown>;
     startDuplicateAnalysis: (payload: unknown) => Promise<unknown>;
     getActiveTasks: () => Promise<TaskEventTask[]>;
-    onTaskEvent: <TState = unknown, TRejectionCheckState = unknown, TDuplicateCheckState = unknown>(callback: (event: TaskEvent<TState, TRejectionCheckState, TDuplicateCheckState>) => void) => () => void;
+    startEvaluationFrameworkExtraction: (payload?: unknown) => Promise<unknown>;
+    startEvaluationRun: (payload?: unknown) => Promise<unknown>;
+    onTaskEvent: <TState = unknown, TRejectionCheckState = unknown, TDuplicateCheckState = unknown, TAiEvaluationState = EvaluationWorkspaceState>(callback: (event: TaskEvent<TState, TRejectionCheckState, TDuplicateCheckState, TAiEvaluationState>) => void) => () => void;
   };
   export: {
     exportWord: (payload: unknown) => Promise<WordExportResult>;

@@ -69,6 +69,17 @@ function getRejectionCheckDocumentMarkdownPath(app, role, documentId) {
   return path.join(getRejectionCheckDir(app), 'tender.md');
 }
 
+function getAiEvaluationDir(app) {
+  return path.join(getWorkspaceDir(app), 'ai-evaluation');
+}
+
+function getAiEvaluationDocumentMarkdownPath(app, role) {
+  if (role === 'tender') {
+    return path.join(getAiEvaluationDir(app), 'tender.md');
+  }
+  return path.join(getAiEvaluationDir(app), 'bid.md');
+}
+
 function getGeneratedImagesDir(app) {
   return path.join(getWorkspaceDir(app), 'generated-images');
 }
@@ -129,6 +140,8 @@ module.exports = {
   getLicenseFilePath,
   getRejectionCheckDir,
   getRejectionCheckDocumentMarkdownPath,
+  getAiEvaluationDir,
+  getAiEvaluationDocumentMarkdownPath,
   getTechnicalPlanDir,
   getTechnicalPlanGeneratedIllustrationsDir,
   getTechnicalPlanIllustrationsDir,

@@ -877,8 +877,8 @@ function ContentEditPage({
     }
   };
 
-  const startSectionRegeneration = async () => {
-    if (!outlineData?.outline?.length || !requirementItem) {
+  const fireSectionRegeneration = async (itemId: string, requirement: string) => {
+    if (!outlineData?.outline?.length || !itemId) {
       return;
     }
 
@@ -890,8 +890,8 @@ function ContentEditPage({
       setImageModelStatus(nextImageModelStatus);
       await window.yibiao?.tasks.startContentGeneration({
         regenerate: true,
-        targetItemId: requirementItem.id,
-        requirement: regenerateRequirement,
+        targetItemId: itemId,
+        requirement,
         generationOptions: {
           useAiImages: nextImageModelAvailable && savedGenerationOptions.useAiImages,
           maxAiImages: savedGenerationOptions.maxAiImages,
@@ -917,13 +917,17 @@ function ContentEditPage({
         enable_original_plan_coverage_audit: isExpansionWorkflow && savedGenerationOptions.enableOriginalPlanCoverageAudit,
         original_plan_coverage_repair_mode: isExpansionWorkflow && savedGenerationOptions.enableOriginalPlanCoverageAudit ? 'normal' : undefined,
       }, config);
-      setSelectedItemId(requirementItem.id);
-      setRequirementItem(null);
+      setSelectedItemId(itemId);
       setRegenerateRequirement('');
-      showToast('小节重新生成任务已在后台启动', 'success');
+      showToast('小节 AI 重新生成任务已在后台启动', 'success');
     } catch (error) {
       showToast(error instanceof Error ? error.message : '启动小节重新生成失败', 'error');
     }
+  };
+
+  const startSectionRegeneration = async () => {
+    await fireSectionRegeneration(requirementItem?.id || '', regenerateRequirement);
+    setRequirementItem(null);
   };
 
   const startEditingContent = () => {
@@ -1159,7 +1163,11 @@ function ContentEditPage({
                   <button type="button" className="secondary-action" onClick={cancelEditingContent}>取消</button>
                 </>
               ) : (
-                <button type="button" className="secondary-action" onClick={startEditingContent} disabled={!selectedItem || !selectedIsLeaf || taskBlocksGeneration}>编辑</button>
+                <>
+                  <button type="button" className="secondary-action" onClick={() => void fireSectionRegeneration(selectedItem?.id || '', '')}
+                    disabled={!selectedItem || !selectedIsLeaf || taskBlocksGeneration}>AI生成</button>
+                  <button type="button" className="secondary-action" onClick={startEditingContent} disabled={!selectedItem || !selectedIsLeaf || taskBlocksGeneration}>编辑</button>
+                </>
               )}
             </div>
           </div>
@@ -1190,11 +1198,13 @@ function ContentEditPage({
                 : getLeafStatus(selectedItem, sections) === 'ignored'
                   ? '该小节已按用户选择忽略'
                   : selectedItem.content_mode === 'ai-generate' ? '正文待生成' : '该小节等待后续处理'}</strong>
-              <p>{getLeafStatus(selectedItem, sections) === 'ignored'
-                ? '该小节不参与一致性检查、字数调整和图片编排；如需补充，可直接编辑正文。'
-                : selectedItem.content_mode && selectedItem.content_mode !== 'ai-generate'
-                ? `${pendingModeDescriptions[selectedItem.content_mode]}${selectedItem.content_mode === 'other' && selectedItem.content_mode_note ? ` ${selectedItem.content_mode_note}` : ''}`
-                : taskInFlight ? '如果该小节正在生成，模型返回内容后会实时显示在这里。' : paused ? '任务已暂停，可先导出当前内容或点击继续。' : '点击生成正文后，后台会按 AI 生成小节生成内容。'}</p>
+              {getLeafStatus(selectedItem, sections) !== 'error' && (
+                <p>{getLeafStatus(selectedItem, sections) === 'ignored'
+                  ? '该小节不参与一致性检查、字数调整和图片编排；如需补充，可直接编辑正文。'
+                  : selectedItem.content_mode && selectedItem.content_mode !== 'ai-generate'
+                  ? `${pendingModeDescriptions[selectedItem.content_mode]}${selectedItem.content_mode === 'other' && selectedItem.content_mode_note ? ` ${selectedItem.content_mode_note}` : ''}`
+                  : taskInFlight ? '如果该小节正在生成，模型返回内容后会实时显示在这里。' : paused ? '任务已暂停，可先导出当前内容或点击继续。' : '点击生成正文后，后台会按 AI 生成小节生成内容。'}</p>
+              )}
             </div>
           ) : (
             <div className="markdown-empty-state content-generation-empty">

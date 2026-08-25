@@ -7,6 +7,7 @@ const { runOutlineGenerationTaskV2 } = require('./outlineGenerationTaskV2.cjs');
 const { runOutlineAdjustmentTask } = require('./outlineAdjustmentTask.cjs');
 const { OUTLINE_AGENT_TASK_KEY } = require('./outlineGenerationAgentV2Config.cjs');
 const { runRejectionCheckTask, runRejectionItemsExtractionTask } = require('./rejectionCheckTask.cjs');
+const { runFrameworkExtractionTask, runEvaluationScoringTask } = require('./aiEvaluationTask.cjs');
 const { originalPlanDownstreamTaskTypes } = require('./technicalPlanStore.cjs');
 const { normalizeLogs } = require('./taskLogStore.cjs');
 
@@ -91,6 +92,24 @@ const taskDefinitions = {
     lockPolicy: 'group-exclusive',
     stateKey: 'duplicateCheck',
     field: 'analysisTask',
+  },
+  'framework-extraction': {
+    label: '评标框架解析',
+    group: 'ai-evaluation',
+    groupLabel: 'AI评标',
+    step: 1,
+    lockPolicy: 'group-exclusive',
+    stateKey: 'aiEvaluation',
+    field: 'frameworkTask',
+  },
+  'evaluation-run': {
+    label: '逐项评标',
+    group: 'ai-evaluation',
+    groupLabel: 'AI评标',
+    step: 2,
+    lockPolicy: 'group-exclusive',
+    stateKey: 'aiEvaluation',
+    field: 'scoringTask',
   },
 };
 
@@ -236,7 +255,7 @@ function createTask(type, payload) {
   };
 }
 
-function createTaskService({ aiService, agentService, autoConfirmationService, technicalPlanStore, rejectionCheckStore, duplicateCheckStore, knowledgeBaseService, duplicateCheckService }) {
+function createTaskService({ aiService, agentService, autoConfirmationService, technicalPlanStore, rejectionCheckStore, duplicateCheckStore, aiEvaluationStore, knowledgeBaseService, duplicateCheckService }) {
   const subscribers = new Set();
   const callbackSubscribers = new Set();
   const activeTasks = new Map();
@@ -381,6 +400,9 @@ function createTaskService({ aiService, agentService, autoConfirmationService, t
     if (definition.stateKey === 'duplicateCheck') {
       return { duplicateCheckPatch: state };
     }
+    if (definition.stateKey === 'aiEvaluation') {
+      return { aiEvaluationPatch: state };
+    }
     return {};
   }
 
@@ -394,6 +416,9 @@ function createTaskService({ aiService, agentService, autoConfirmationService, t
     }
     if (definition.stateKey === 'duplicateCheck') {
       return { duplicateCheck: duplicateCheckStore.loadDuplicateCheck() };
+    }
+    if (definition.stateKey === 'aiEvaluation') {
+      return { aiEvaluation: aiEvaluationStore.loadEvaluation() };
     }
     return {};
   }
@@ -486,6 +511,10 @@ function createTaskService({ aiService, agentService, autoConfirmationService, t
       duplicateCheckStore.updateDuplicateCheckWithoutReload(partial);
       return;
     }
+    if (definition.stateKey === 'aiEvaluation') {
+      aiEvaluationStore.updateEvaluationWithoutReload(partial);
+      return;
+    }
     technicalPlanStore.updateTechnicalPlanWithoutReload(partial);
   }
 
@@ -498,6 +527,9 @@ function createTaskService({ aiService, agentService, autoConfirmationService, t
     }
     if (definition.stateKey === 'duplicateCheck') {
       return duplicateCheckStore.loadDuplicateCheck();
+    }
+    if (definition.stateKey === 'aiEvaluation') {
+      return aiEvaluationStore.loadEvaluation();
     }
     return technicalPlanStore.loadTechnicalPlan();
   }
@@ -630,8 +662,9 @@ function createTaskService({ aiService, agentService, autoConfirmationService, t
     };
 
     // 将业务状态和任务状态作为同一个 checkpoint 落库，并在提交后统一推送事件。
-    const checkpointTask = (taskPartial, workspacePartial = {}, eventPatch) => {
-      if (taskControl.signal.aborted) {
+    // bypassAbort：允许在用户取消后写入终态，让前端能感知到任务已停止。
+    const checkpointTask = (taskPartial, workspacePartial = {}, eventPatch, bypassAbort = false) => {
+      if (!bypassAbort && taskControl.signal.aborted) {
         throw taskControl.signal.reason || new Error('后台任务已取消');
       }
       const nextTask = applyTaskPatch(taskPartial);
@@ -728,7 +761,9 @@ function createTaskService({ aiService, agentService, autoConfirmationService, t
       ? technicalPlanStore
       : definition.stateKey === 'rejectionCheck'
         ? rejectionCheckStore
-        : duplicateCheckStore;
+        : definition.stateKey === 'duplicateCheck'
+          ? duplicateCheckStore
+          : aiEvaluationStore;
     const runnerAiService = aiService?.withQueueScope ? aiService.withQueueScope(queueScopeId, taskControl.signal) : aiService;
     const runnerAgentService = agentService.bindTaskContext(
       () => createAgentUserTaskContext(type, definition, payload, currentTask),
@@ -774,6 +809,21 @@ function createTaskService({ aiService, agentService, autoConfirmationService, t
       const definition = getTaskDefinition(type);
       const control = activeTaskControls.get(type);
       if (definition.group !== 'rejection-check' || !isActiveTaskStatus(task.status) || !control?.cancel) continue;
+      if (typeFilter && !typeFilter.has(type)) continue;
+      controls.push(control);
+      control.cancel(reason);
+    }
+    await Promise.all(controls.map((control) => control.waitForSettlement()));
+  }
+
+  // 取消AI评标任务并等待退出
+  async function cancelAiEvaluationTasks(reason, taskTypes) {
+    const typeFilter = Array.isArray(taskTypes) && taskTypes.length ? new Set(taskTypes) : null;
+    const controls = [];
+    for (const [type, task] of activeTasks.entries()) {
+      const definition = getTaskDefinition(type);
+      const control = activeTaskControls.get(type);
+      if (definition.group !== 'ai-evaluation' || !isActiveTaskStatus(task.status) || !control?.cancel) continue;
       if (typeFilter && !typeFilter.has(type)) continue;
       controls.push(control);
       control.cancel(reason);
@@ -1088,9 +1138,47 @@ function createTaskService({ aiService, agentService, autoConfirmationService, t
     emit(recoveredTask, { duplicateCheckPatch: partial });
   }
 
+  function recoverInterruptedAiEvaluationTask(state) {
+    if (!state) return;
+    const partial = {};
+
+    if (!activeTasks.has('framework-extraction') && state.frameworkTask?.status === 'running') {
+      const message = '上次评标框架解析未完成，请重新解析';
+      partial.frameworkTask = {
+        ...state.frameworkTask,
+        status: 'error',
+        progress: 100,
+        error: message,
+        logs: [message],
+        updated_at: now(),
+      };
+      partial.frameworkExtractionStatus = 'error';
+      partial.frameworkError = message;
+    }
+
+    if (!activeTasks.has('evaluation-run') && state.scoringTask?.status === 'running') {
+      const message = '上次逐项评标未完成，请重新评标';
+      partial.scoringTask = {
+        ...state.scoringTask,
+        status: 'error',
+        progress: 100,
+        error: message,
+        logs: [message],
+        updated_at: now(),
+      };
+      partial.scoringStatus = 'error';
+      partial.scoringError = message;
+    }
+
+    if (Object.keys(partial).length) {
+      aiEvaluationStore.updateEvaluationWithoutReload(partial);
+    }
+  }
+
   const technicalPlanRecoveryState = technicalPlanStore.loadTechnicalPlan() || {};
   const rejectionCheckRecoveryState = rejectionCheckStore.loadRejectionCheck() || {};
   const duplicateCheckRecoveryState = duplicateCheckStore.loadDuplicateCheck() || {};
+  const aiEvaluationRecoveryState = aiEvaluationStore.loadEvaluation() || {};
   recoverInterruptedBidSectionExtractionTask(technicalPlanRecoveryState);
   recoverInterruptedBidAnalysisTask(technicalPlanRecoveryState);
   recoverInterruptedOutlineGenerationTask(technicalPlanRecoveryState);
@@ -1099,6 +1187,7 @@ function createTaskService({ aiService, agentService, autoConfirmationService, t
   recoverInterruptedGlobalFactsTask(technicalPlanRecoveryState);
   recoverInterruptedRejectionCheckTasks(rejectionCheckRecoveryState);
   recoverInterruptedDuplicateCheckTask(duplicateCheckRecoveryState);
+  recoverInterruptedAiEvaluationTask(aiEvaluationRecoveryState);
 
   return {
     subscribe,
@@ -1263,6 +1352,34 @@ function createTaskService({ aiService, agentService, autoConfirmationService, t
     },
     getActiveTasks() {
       return Array.from(activeTasks.values());
+    },
+    startFrameworkExtraction(payload) {
+      return startManagedTask('framework-extraction', payload, runFrameworkExtractionTask, payload?.workspaceState || {});
+    },
+    startEvaluationRun(payload) {
+      return startManagedTask('evaluation-run', payload, runEvaluationScoringTask, payload?.workspaceState || {});
+    },
+    async resetAiEvaluation() {
+      await cancelAiEvaluationTasks('AI评标已重置，后台任务已取消');
+      return aiEvaluationStore.clearEvaluation();
+    },
+    async cancelAiEvaluationTask(taskType) {
+      const types = taskType ? [taskType] : null;
+      await cancelAiEvaluationTasks('用户取消了当前任务', types);
+      return { success: true };
+    },
+    importAiEvaluationDocument(role, filePaths) {
+      const documentRole = role === 'bid' ? 'bid' : 'tender';
+      return aiEvaluationStore.importDocument(role, filePaths);
+    },
+    importAiEvaluationTenderFromTechnicalPlan() {
+      return aiEvaluationStore.importTenderFromTechnicalPlan();
+    },
+    importAiEvaluationBidFromTechnicalPlan() {
+      return aiEvaluationStore.importBidFromTechnicalPlan();
+    },
+    removeAiEvaluationDocument(role) {
+      return aiEvaluationStore.removeDocument(role);
     },
   };
 }

@@ -62,6 +62,23 @@ export interface ImageModelConfig {
 
 export type ImageModelProfiles = Record<ImageModelProvider, ImageModelConfig>;
 
+export type VisionModelProvider = 'jinlong' | 'volcengine' | 'deepseek' | 'openai' | 'custom';
+
+export interface VisionModelConfig {
+  provider: VisionModelProvider;
+  base_url?: string;
+  api_key: string;
+  model_name: string;
+  request_mode: AiRequestMode;
+  concurrency_limit: number;
+  context_length_limit?: number;
+  status?: ImageModelStatus;
+  tested_at?: string;
+  last_error?: string;
+}
+
+export type VisionModelProfiles = Record<VisionModelProvider, VisionModelConfig>;
+
 export type FileParserProvider = 'local' | 'mineru-accurate-api' | 'mineru-agent-api';
 
 export interface FileParserConfig {
@@ -82,6 +99,10 @@ export interface AgentModeScenariosConfig {
 export interface ClientConfig extends AiConfig {
   image_model: ImageModelConfig;
   image_model_profiles: ImageModelProfiles;
+  vision_model: VisionModelConfig;
+  vision_model_profiles: VisionModelProfiles;
+  vision_enabled?: boolean;
+  vision_model_configured?: boolean;
   components: ComponentsConfig;
   agent_mode_scenarios: AgentModeScenariosConfig;
   agent_auto_answer_enabled?: boolean;

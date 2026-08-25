@@ -976,7 +976,6 @@ function KnowledgeBasePage() {
             <div className="knowledge-empty-box">
               <strong>还没有文件夹</strong>
               <p>先创建一个文件夹，再上传历史资料。</p>
-              <button type="button" className="primary-action" onClick={() => setShowCreateFolder(true)}>新建文件夹</button>
             </div>
           )}
         </aside>

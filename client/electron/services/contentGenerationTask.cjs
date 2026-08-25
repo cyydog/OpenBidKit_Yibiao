@@ -1200,6 +1200,178 @@ ${buildSectionWordRequirement(wordControl, true, generationTarget) || '不控制
   ];
 }
 
+function normalizeTenderHeadings(markdown) {
+  // 招标导入 markdown 的章节标题常是纯文本中文编号（第六章投标文件格式、一、开标一览表、十二、…），
+  // 而 splitOriginalPlanSegments 只按 "#" 标题切段，导致整章坍缩成一个无名 blob。
+  // 这里把这类编号标题行规整成 markdown 标题，喂给 splitter 生成带 title_path 的独立段。
+  return normalizeNewlines(markdown).split('\n').map((line) => {
+    const trimmed = line.trim();
+    if (!trimmed) return line;
+
+    // 章级：第[一二三四五六七八九十百][章]/[篇]/[部分]/[卷]  例如 第六章投标文件格式、第二章 项目概况
+    const chapterMatch = trimmed.match(/^第[一-龥]+(?:章|篇|部分|卷|节)\s*(.{1,60})$/);
+    if (chapterMatch) return `# ${trimmed}`;
+
+    // 节/条级：中文数字编号，例如 一、开标一览表、二、投标函、十、… （排除单独数字行、正文行）
+    const sectionMatch = trimmed.match(/^([一二三四五六七八九十百千万零]+)、\s*(.{1,60})$/);
+    if (sectionMatch) return `## ${trimmed}`;
+
+    // 小节级：阿拉伯数字编号（9.4 采购人…）常与正文续行混淆，跳过以免整章碎成数百个误分段；
+    // 格式章节的子段均为“一、二、三…”编号，上面 #/## 两级已足够。
+    return line;
+  }).join('\n');
+}
+
+function splitTenderSegments(tenderMarkdown) {
+  return splitOriginalPlanSegments(normalizeTenderHeadings(tenderMarkdown))
+    .map((segment, index) => ({
+      id: `T${String(index + 1).padStart(3, '0')}`,
+      title_path: Array.isArray(segment.title_path) ? segment.title_path.map((title) => singleLine(title)).filter(Boolean) : [],
+      content: String(segment.content || '').trim(),
+      chars: String(segment.content || '').length,
+      hash: textHash(String(segment.content || '')),
+    }))
+    .filter((segment) => segment.content);
+}
+
+const FORMAT_CHAPTER_TITLE_PATTERN = /投标文件格式|响应文件格式|文件格式|投标文件编制格式|响应文件编制格式|格式要求/;
+const SELF_DRAFT_CONTENT_PATTERN = /自拟|自行拟定|自行编制|自行设计|格式自定|格式不作统一规定|投标人自行/;
+
+function identifyFormatTenderSegments(segments) {
+  return (segments || []).filter((segment) => {
+    const titlePathText = Array.isArray(segment.title_path)
+      ? segment.title_path.join(' ')
+      : String(segment.title_path || '');
+    if (FORMAT_CHAPTER_TITLE_PATTERN.test(titlePathText)) return true;
+    const lastTitle = Array.isArray(segment.title_path)
+      ? String(segment.title_path[segment.title_path.length - 1] || '')
+      : '';
+    return /格式/.test(lastTitle) && /投标|响应|文件/.test(titlePathText);
+  });
+}
+
+function extractTitleKeyTokens(targets) {
+  const tokens = new Set();
+  const pieces = (targets || [])
+    .map(({ item, parentChapters }) => [
+      String(item?.title || ''),
+      String(item?.description || ''),
+      (parentChapters || []).map((parent) => String(parent?.title || '')).join(' '),
+    ].filter(Boolean).join(' '));
+  for (const piece of pieces) {
+    const text = piece.toLowerCase();
+    for (let index = 0; index + 1 < text.length; index += 1) {
+      const bigram = text.slice(index, index + 2).trim();
+      if (bigram) tokens.add(bigram);
+    }
+  }
+  return Array.from(tokens).filter((token) => token.length === 2);
+}
+
+function filterTenderSegmentsByRelevance(segments, targets) {
+  if (!segments?.length || !targets?.length) return segments || [];
+  const keyTokens = extractTitleKeyTokens(targets);
+  if (!keyTokens.length) return segments;
+  const kept = segments.filter((segment) => {
+    const haystack = [segment.title_path?.join(' '), segment.content].filter(Boolean).join(' ').toLowerCase();
+    return keyTokens.some((token) => haystack.includes(token));
+  });
+  return kept.length ? kept : segments;
+}
+
+function trimTenderSegmentsForPrompt(segments, options = {}) {
+  const maxCharsPerSegment = Number(options.maxCharsPerSegment || 3000);
+  const maxTotalChars = Number(options.maxTotalChars || 32000);
+  const trimmed = [];
+  let total = 0;
+  for (const segment of segments || []) {
+    const raw = String(segment.content || '').trim();
+    const excerptChars = Math.min(raw.length, maxCharsPerSegment);
+    if (excerptChars > 0) {
+      const projected = total + excerptChars + String(segment.title_path?.join(' ') || '').length + 24;
+      if (projected > maxTotalChars) break;
+    }
+    trimmed.push({ ...segment, excerptChars });
+    total += excerptChars;
+  }
+  return trimmed;
+}
+
+function formatTenderSegmentsForPrompt(segments) {
+  return (segments || []).map((segment) => {
+    const raw = String(segment.content || '').trim();
+    const maxChars = Number(segment.excerptChars || 3000);
+    const excerpt = raw.length > maxChars ? `${raw.slice(0, maxChars)}\n…[截断，完整原文见招标文件]` : raw;
+    return `<tender_segment id="${segment.id}">
+标题路径：${segment.title_path?.length ? segment.title_path.join(' > ') : '未识别标题'}
+${segment.is_format ? '角色：格式章节（权威格式规定）\n' : ''}字符数：${segment.chars || raw.length}
+原文（摘要）：
+${excerpt}
+</tender_segment>`;
+  }).join('\n\n');
+}
+
+function buildTemplateFillMessages({ targets, tenderSegments, projectOverview, bidAnalysisFactsText, maxTotalChars }) {
+  const formatSegments = identifyFormatTenderSegments(tenderSegments);
+  const formatIdSet = new Set(formatSegments.map((segment) => segment.id));
+  const normalSegments = (tenderSegments || []).filter((segment) => !formatIdSet.has(segment.id));
+  const formatTrimmed = trimTenderSegmentsForPrompt(formatSegments.map((segment) => ({ ...segment, is_format: true })), { maxTotalChars });
+  const normalTrimmed = trimTenderSegmentsForPrompt(filterTenderSegmentsByRelevance(normalSegments, targets), { maxTotalChars });
+  const relevantSegments = [...formatTrimmed, ...normalTrimmed];
+  return [
+    {
+      role: 'user',
+      content: `你是投标文档原文定位助手。当前目录中有若干\"模板填写\"小节——这些小节不需要 AI 编写正文，而是要从已上传的招标文件中找到对应章节，把原文逐字搬移到该小节。
+
+要求：
+1. 只返回 JSON，不要输出解释、总结或 Markdown。
+2. 你只能返回招标文件段落编号（tender_segment id）与叶子节点 ID 的映射，严禁改写、总结或生成正文。
+3. node_id 必须逐字使用\"当前可填充叶子节点\"中给出的 ID。
+4. source_ids 必须逐字使用\"招标文件段落\"中的编号（如 T001）。
+5. 每个模板填写叶子默认只分配一个最匹配的招标段落；如果多个段落拼接才构成完整内容，可以分配多个；如果确实找不到对应段落，可以不分配。
+6. 优先按标题语义、章节职责、同级章节边界归属，避免把不相关内容搬进去；优先遵循角色标记为\"格式章节（权威格式规定）\"的段落的强制规定。
+7. 只搬移有实质正文内容的段落；若某段只有章节标题、Markdown 标题或目录编号，没有实质内容，不要把它作为正文来源。
+8. 招标文件中的\"投标文件格式\"\"响应文件格式\"等格式章节对投标文件格式有强制规定，是模板填写小节的权威来源；定位时应优先从这些格式章节找对应规定原文，只有格式章节中没有对应规定时才考虑其他章节。
+9. 若某格式章节的原文明确要求投标人自拟（如\"格式自拟\"\"由投标人自行拟定\"\"自行编制\"\"格式不作统一规定\"等），则该小节不应搬移，应把 node_id 列入 ai_generate 数组。
+10. 顶层可包含 assignments 数组，也可包含可选的 ai_generate 数组（其中的 node_id 不作搬移，将在本 run 内改为 AI 生成）。
+
+返回格式：
+{
+  \"assignments\": [
+    { \"node_id\": \"1.1\", \"source_ids\": [\"T001\", \"T002\"] }
+  ],
+  \"ai_generate\": [\"1.2\"]
+}`,
+    },
+    { role: 'user', content: `招标文件关键信息：\n${formatBidKeyInfoForPrompt(projectOverview, bidAnalysisFactsText)}` },
+    { role: 'user', content: `当前可填充叶子节点：\n${formatRestoreTargetsForPrompt(targets) || '无'}` },
+    { role: 'user', content: `招标文件段落（格式章节在前，是最权威的格式规定来源）：\n${formatTenderSegmentsForPrompt(relevantSegments) || '无'}` },
+    { role: 'user', content: '请只返回 JSON，不要生成正文。' },
+  ];
+}
+
+function buildTemplateFillRepairMessages({ invalidContent, issues }, targets, tenderSegments) {
+  const issueLines = (issues || []).map((item, index) => `${index + 1}. ${item}`).join('\n');
+  return [
+    {
+      role: 'user',
+      content: `你是严格的 JSON 修复器。请把模型输出修复为\"模板填写提取映射\"JSON。
+
+必须满足：
+1. 顶层可包含 assignments 数组，也可包含可选的 ai_generate 数组（ai_generate 为应改为 AI 生成的 node_id 列表）。
+2. 每条 assignment 必须包含 node_id 和 source_ids。
+3. node_id 只能使用当前可填充叶子节点中的 ID。
+4. source_ids 只能使用招标文件段落编号。
+5. 如果某个招标段落只有章节标题、Markdown 标题或目录编号，没有实质正文内容，不要把它分配为正文来源；如果待修复内容中包含这类 source_id，请从 source_ids 中移除。
+6. 严禁输出正文、总结、解释或 Markdown。`,
+    },
+    { role: 'user', content: `当前可填充叶子节点：\n${formatRestoreTargetsForPrompt(targets) || '无'}` },
+    { role: 'user', content: `招标文件段落（用于判断 source_ids 是否只有标题、编号或实质正文）：\n${formatTenderSegmentsForPrompt(trimTenderSegmentsForPrompt(filterTenderSegmentsByRelevance(tenderSegments, targets))) || '无'}` },
+    { role: 'user', content: `错误列表：\n${issueLines}` },
+    { role: 'user', content: `待修复内容：\n\`\`\`json\n${String(invalidContent || '').slice(0, 60000)}\n\`\`\`` },
+  ];
+}
+
 function normalizeOriginalRestoreAssignments(value, context) {
   const source = value?.result && typeof value.result === 'object' ? value.result : value || {};
   const rawAssignments = Array.isArray(source)
@@ -2142,6 +2314,12 @@ function updateOutlineItemContent(items, targetId, content) {
 
 function clearOutlineContent(items) {
   return (items || []).map((item) => {
+    const isFilledTemplateFillLeaf = item?.content_mode === 'template-fill'
+      && !item?.children?.length
+      && Boolean(String(item?.content || '').trim());
+    if (isFilledTemplateFillLeaf) {
+      return item;
+    }
     const { content, children, ...rest } = item;
     const normalizedChildren = normalizeChildren(item);
     return normalizedChildren.length
@@ -2667,6 +2845,7 @@ function progressFor(leaves, sections) {
 const CONTENT_PHASE_LABELS = {
   planning: '正文编排',
   restoring: '原方案还原',
+  'template-fill': '模板填写提取',
   generating: '正文生成',
   'section-word-adjusting': '小节字数调整',
   'original-auditing': '原方案覆盖检查',
@@ -2683,7 +2862,8 @@ const CONTENT_PROGRESS_PROFILES = {
   full: {
     planning: [0, 12],
     restoring: [12, 18],
-    generating: [18, 58],
+    'template-fill': [18, 21],
+    generating: [21, 61],
     'section-word-adjusting': [58, 66],
     'original-auditing': [66, 73],
     auditing: [73, 81],
@@ -2952,9 +3132,10 @@ async function runContentGenerationTask({ aiService, agentService, workspaceStor
     outlineData = { ...outlineData, outline: clearOutlineContent(outlineData.outline) };
   }
 
-  let leaves = collectLeafContexts(outlineData.outline)
+  const allLeafContexts = collectLeafContexts(outlineData.outline);
+  let leaves = allLeafContexts
     .filter(({ item }) => item?.content_mode === 'ai-generate');
-  if (!leaves.length) {
+  if (!targetItemId && !leaves.length) {
     throw new Error('当前目录没有标记为“AI生成”的正文小节');
   }
   const regenerateRequirement = resume ? contentRuntime.regenerate_requirement : String(payload.requirement || '').trim();
@@ -2984,6 +3165,9 @@ async function runContentGenerationTask({ aiService, agentService, workspaceStor
     restoration_completed: 0,
     generation_total: 0,
     generation_completed: 0,
+    template_fill_total: 0,
+    template_fill_completed: 0,
+    template_fill_failed: 0,
     minimum_words: wordControl.minimumWords,
     maximum_words: wordControl.maximumWords,
     section_words: wordControl.sectionWords,
@@ -3067,7 +3251,7 @@ async function runContentGenerationTask({ aiService, agentService, workspaceStor
     const targetSection = sections[targetItemId];
     tasksToRun = resume && targetSection?.status === 'success' && touchedItemIds.has(targetItemId)
       ? []
-      : leaves.filter(({ item }) => item.id === targetItemId);
+      : allLeafContexts.filter(({ item }) => item.id === targetItemId);
     if (!tasksToRun.length && (!resume || targetSection?.status !== 'success')) {
       throw new Error('未找到要重新生成的正文小节');
     }
@@ -4121,6 +4305,169 @@ async function runContentGenerationTask({ aiService, agentService, workspaceStor
     checkpointTask({ status: 'running', progress: progressFor(leaves, sections), logs, stats: statsSnapshot() }, {
       contentGenerationRuntime: generatingRuntime,
     }, { contentRuntime: generatingRuntime });
+  }
+
+  async function runTemplateFillExtraction() {
+    const templateFillContexts = collectLeafContexts(outlineData.outline)
+      .filter(({ item }) => item?.content_mode === 'template-fill');
+    if (!templateFillContexts.length) {
+      return [];
+    }
+    const pendingContexts = templateFillContexts.filter(({ item }) => {
+      const section = sections[item.id];
+      const rawContent = String(section?.content ?? item?.content ?? '').trim();
+      const isFilled = section?.status === 'success' && Boolean(rawContent);
+      return !isFilled;
+    });
+    if (!pendingContexts.length) {
+      logs = [...logs, `模板填写提取：${templateFillContexts.length} 个“模板填写”小节均已填充，跳过提取阶段。`];
+      checkpointTask({ status: 'running', progress: progressFor(leaves, sections), logs, stats: statsSnapshot() });
+      return [];
+    }
+
+    let tenderMarkdown = '';
+    try {
+      tenderMarkdown = String(workspaceStore.readOriginalTenderMarkdown?.() || '').trim();
+    } catch {
+      tenderMarkdown = '';
+    }
+    if (!tenderMarkdown) {
+      try {
+        tenderMarkdown = String(workspaceStore.readTenderMarkdown?.() || '').trim();
+      } catch {
+        tenderMarkdown = '';
+      }
+    }
+    if (!tenderMarkdown) {
+      logs = [...logs, `模板填写提取：未找到招标文件原文，跳过 ${pendingContexts.length} 个“模板填写”小节（导出时仍显示待填写占位符）。`];
+      checkpointTask({ status: 'running', progress: progressFor(leaves, sections), logs, stats: statsSnapshot() });
+      return [];
+    }
+
+    const tenderSegments = splitTenderSegments(tenderMarkdown);
+    if (!tenderSegments.length) {
+      logs = [...logs, `模板填写提取：招标文件无法切分出正文段落，跳过 ${pendingContexts.length} 个“模板填写”小节。`];
+      checkpointTask({ status: 'running', progress: progressFor(leaves, sections), logs, stats: statsSnapshot() });
+      return [];
+    }
+
+    contentStats.phase = 'template-fill';
+    contentStats.template_fill_total = pendingContexts.length;
+    contentStats.template_fill_completed = 0;
+    logs = [...logs, `开始模板填写提取：从招标文件定位 ${pendingContexts.length} 个“模板填写”小节的原文段落。`];
+    const templateFillRuntime = syncRuntime({ phase: 'template-fill' });
+    checkpointTask({ status: 'running', progress: progressFor(leaves, sections), logs, stats: statsSnapshot() }, {
+      contentGenerationRuntime: templateFillRuntime,
+    }, { contentRuntime: templateFillRuntime });
+
+    const allowedNodeIds = new Set(pendingContexts.map(({ item }) => item.id).filter(Boolean));
+    const allowedSourceIds = new Set(tenderSegments.map((segment) => segment.id));
+    const contextLengthLimit = getTextContextLengthLimit(aiService);
+    const maxTotalChars = Math.max(8000, Math.min(32000, Math.floor(contextLengthLimit * 0.6)));
+
+    let mappingResult = null;
+    try {
+      const messages = buildTemplateFillMessages({
+        targets: pendingContexts,
+        tenderSegments,
+        projectOverview,
+        bidAnalysisFactsText,
+        maxTotalChars,
+      });
+      mappingResult = await aiService.collectJsonResponse({
+        messages,
+        logTitle: '模板填写原文定位',
+        progressLabel: '模板填写提取',
+        failureMessage: '模型返回的模板填写映射 JSON 格式无效',
+        normalizer: (value) => {
+          const normalized = normalizeOriginalRestoreAssignments(value, { allowedNodeIds, allowedSourceIds });
+          const selfDraftIds = (Array.isArray(value?.ai_generate) ? value.ai_generate : [])
+            .map((id) => String(id || '').trim())
+            .filter((id) => allowedNodeIds.has(id));
+          return { ...normalized, ai_generate: selfDraftIds };
+        },
+        validator: validateOriginalRestoreAssignments,
+        repairMessagesBuilder: (context) => buildTemplateFillRepairMessages(context, pendingContexts, tenderSegments),
+        progressCallback: (message) => {
+          logs = [...logs, message || '模板填写映射格式校验失败，正在修复'];
+          publishTaskUpdate({ status: 'running', progress: progressFor(leaves, sections), logs, stats: statsSnapshot() });
+        },
+      });
+    } catch (mappingError) {
+      logs = [...logs, `模板填写提取：AI 映射失败（${String(mappingError?.message || mappingError || '').slice(0, 200)}），跳过本次提取。`];
+      checkpointTask({ status: 'running', progress: progressFor(leaves, sections), logs, stats: statsSnapshot() });
+      contentStats.phase = 'generating';
+      syncRuntime({ phase: 'generating' });
+      return [];
+    }
+
+    const tenderSegmentById = new Map(tenderSegments.map((segment) => [segment.id, segment]));
+    const pendingContextById = new Map(pendingContexts.map((context) => [context.item.id, context]));
+    const filledNodeIds = new Set();
+    const flippedNodeIds = new Set();
+    const flippedContexts = [];
+    for (const assignment of mappingResult?.assignments || []) {
+      const context = pendingContextById.get(assignment?.node_id);
+      if (!context) {
+        continue;
+      }
+      const segments = (assignment?.source_ids || [])
+        .map((sourceId) => tenderSegmentById.get(sourceId))
+        .filter(Boolean);
+      const isFlipped = (mappingResult?.ai_generate || []).includes(context.item.id)
+        || segments.some((segment) => SELF_DRAFT_CONTENT_PATTERN.test(String(segment?.content || '')));
+      if (isFlipped) {
+        flippedNodeIds.add(context.item.id);
+        flippedContexts.push(context);
+        contentStats.template_fill_completed += 1;
+        logs = [...logs, `模板填写提取：${context.item.id} ${context.item.title || '未命名章节'} 被判定为「自拟」，不搬移招标原文，改为本 run 内 AI 生成。`];
+        continue;
+      }
+      if (!segments.length) {
+        continue;
+      }
+      const content = segments.map((segment) => segment.content).join('\n\n').trim();
+      if (!content) {
+        continue;
+      }
+      saveSection(context.item, { status: 'success', content, error: undefined }, content, { logs });
+      filledNodeIds.add(context.item.id);
+      contentStats.template_fill_completed += 1;
+      logs = [...logs, `模板填写提取：${context.item.id} ${context.item.title || '未命名章节'} 已按招标文件原文填充。`];
+    }
+
+    for (const context of pendingContexts) {
+      if (!filledNodeIds.has(context.item.id) && !flippedNodeIds.has(context.item.id)
+          && (mappingResult?.ai_generate || []).includes(context.item.id)) {
+        flippedNodeIds.add(context.item.id);
+        flippedContexts.push(context);
+        contentStats.template_fill_completed += 1;
+        logs = [...logs, `模板填写提取：${context.item.id} ${context.item.title || '未命名章节'} 被判定为「自拟」，不搬移招标原文，改为本 run 内 AI 生成。`];
+      }
+    }
+
+    const unmatchedContexts = pendingContexts.filter(({ item }) =>
+      !filledNodeIds.has(item.id) && !flippedNodeIds.has(item.id));
+    if (unmatchedContexts.length) {
+      for (const { item } of unmatchedContexts) {
+        const rawContent = String(sections[item.id]?.content ?? item?.content ?? '').trim();
+        saveSection(item, {
+          status: 'error',
+          error: '未在招标文件中定位到对应原文（模板填写）',
+          content: rawContent || undefined,
+        }, rawContent || undefined, { logs });
+      }
+      contentStats.template_fill_failed = unmatchedContexts.length;
+      logs = [...logs, `模板填写提取：${unmatchedContexts.length} 个“模板填写”小节未在招标文件中定位到对应原文。`];
+    }
+
+    pauseIfRequested('正文生成已在模板填写提取阶段暂停，可导出当前已完成内容，稍后继续。');
+    contentStats.phase = 'generating';
+    const nextRuntime = syncRuntime({ phase: 'generating' });
+    checkpointTask({ status: 'running', progress: progressFor(leaves, sections), logs, stats: statsSnapshot() }, {
+      contentGenerationRuntime: nextRuntime,
+    }, { contentRuntime: nextRuntime });
+    return flippedContexts;
   }
 
   async function prepareSingleSectionPlan() {
@@ -6515,8 +6862,10 @@ workspace 文件说明：
         pauseIfRequested('正文生成已在正文编排后暂停，可导出当前已完成内容，稍后继续。');
         await restoreOriginalMaterialsIfNeeded(tasksToRun);
         pauseIfRequested('正文生成已在原方案还原阶段暂停，可导出当前已完成内容，稍后继续。');
-        if (tasksToRun.length) {
-          await runContentTargetsWithWarmup(tasksToRun);
+        const flippedContexts = await runTemplateFillExtraction();
+        const generationPool = [...tasksToRun, ...(flippedContexts || [])];
+        if (generationPool.length) {
+          await runContentTargetsWithWarmup(generationPool);
           pauseIfRequested('正文生成已在正文生成阶段暂停，可导出当前已完成内容，稍后继续。');
         }
       }

@@ -6,7 +6,7 @@
   gap: 14px;
   padding: 20px 24px 22px;
   background: rgba(255, 255, 255, 0.94);
-  border: 1px solid rgba(228, 233, 240, 0.88);
+  border: 1px solid rgba(226, 219, 208, 0.88);
   border-radius: var(--yb-radius-xl);
   box-shadow: var(--yb-shadow);
 }
@@ -43,7 +43,7 @@
   align-items: center;
   gap: 16px;
   padding: 14px 18px 14px 22px;
-  background: linear-gradient(135deg, rgba(248, 250, 253, 0.86), rgba(255, 255, 255, 0.98));
+  background: linear-gradient(135deg, rgba(246, 244, 240, 0.86), rgba(255, 255, 255, 0.98));
   border: 1px solid var(--yb-border-soft);
   border-radius: var(--yb-radius-xl);
   transition: border-color var(--yb-duration-fast) ease, background var(--yb-duration-fast) ease, box-shadow var(--yb-duration-fast) ease;
@@ -52,8 +52,8 @@
 /* 拖拽文件悬停时的高亮态 */
 .upload-row.is-drag-over {
   position: relative;
-  background: linear-gradient(135deg, rgba(33, 116, 253, 0.07), rgba(255, 255, 255, 0.98));
-  border-color: rgba(33, 116, 253, 0.45);
+  background: linear-gradient(135deg, rgba(79, 140, 255, 0.07), rgba(255, 255, 255, 0.98));
+  border-color: rgba(79, 140, 255, 0.45);
   box-shadow: var(--yb-focus-ring);
 }
 
@@ -84,7 +84,7 @@
   color: var(--yb-primary);
   font-size: 12px;
   font-weight: 800;
-  background: #eef4ff;
+  background: rgba(79, 140, 255, 0.1);
   border-radius: var(--yb-radius-pill);
 }
 
@@ -117,8 +117,8 @@
   justify-items: start;
   gap: 4px;
   padding: 10px 14px;
-  background: linear-gradient(90deg, rgba(33, 116, 253, 0.055), rgba(33, 116, 253, 0.012));
-  border: 1px solid rgba(33, 116, 253, 0.13);
+  background: linear-gradient(90deg, rgba(79, 140, 255, 0.055), rgba(79, 140, 255, 0.012));
+  border: 1px solid rgba(79, 140, 255, 0.13);
   border-radius: var(--yb-radius-lg);
 }
 

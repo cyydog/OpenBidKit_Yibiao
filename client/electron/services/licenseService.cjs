@@ -12,7 +12,7 @@ const packageJson = require('../../package.json');
 const LICENSE_ENDPOINT = process.env.YIBIAO_LICENSE_ENDPOINT || 'https://analytics.agnet.top/license/activate';
 const PROJECT_NAME = packageJson.name || 'yibiao-client';
 const APP_ID = packageJson.build?.appId || 'com.yibiao.openbidkit';
-const PRODUCT_NAME = packageJson.build?.productName || '易标投标工具箱';
+const PRODUCT_NAME = packageJson.build?.productName || '安智荟招投标智能体';
 const FINGERPRINT_VERSION = '2026-01';
 const SIGNATURE_ALGORITHM = 'ECDSA_P256_SHA256';
 const OFFLINE_LICENSE_CODE_PREFIX = 'YB-LICENSE-';
@@ -576,7 +576,7 @@ function createLicenseService({ app, configStore }) {
       title: '选择离线授权文件',
       properties: ['openFile'],
       filters: [
-        { name: '易标离线授权文件', extensions: ['json', 'license', 'txt'] },
+        { name: '安智荟离线授权文件', extensions: ['json', 'license', 'txt'] },
         { name: '所有文件', extensions: ['*'] },
       ],
     });

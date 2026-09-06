@@ -782,7 +782,48 @@ export default function AiEvaluationPage() {
 
   // ---- Toolbar groups ----
 
+  const primaryActions: Array<{ id: string; label: string; onClick: () => void; disabled: boolean; variant: 'primary' | 'secondary' }> = [];
+  if (step === 'framework') {
+    const extractionStatusLabel = frameworkRunning
+      ? '停止解析'
+      : visibleFrameworkItems.length
+        ? '重新解析'
+        : '开始解析';
+    primaryActions.push({
+      id: 'framework-parse',
+      label: extractionStatusLabel,
+      onClick: () => frameworkRunning
+        ? void cancelFrameworkExtraction()
+        : void prepareFrameworkExtraction(true),
+      disabled: !tenderDocument,
+      variant: frameworkRunning ? 'secondary' : 'primary',
+    });
+  } else if (step === 'scoring') {
+    const isScoringCancelled = scoringStatus === 'cancelled';
+    const scoringActionLabel = scoringRunning
+      ? '停止评标'
+      : isScoringCancelled
+        ? scoringResults.length > 0
+          ? '继续评标'
+          : '开始评标'
+        : scoringResults.length > 0
+          ? '重新评标'
+          : '开始评标';
+    primaryActions.push({
+      id: 'scoring-run',
+      label: scoringActionLabel,
+      onClick: () => scoringRunning
+        ? void cancelEvaluationRun()
+        : isScoringCancelled && scoringResults.length > 0
+          ? void prepareEvaluationRun(true, true)
+          : void prepareEvaluationRun(Boolean(scoringResults.length) || scoringStatus === 'error'),
+      disabled: !frameworkItems.length || !bidDocument || frameworkRunning,
+      variant: scoringRunning ? 'secondary' : 'primary',
+    });
+  }
+
   const toolbarGroups: FloatingToolbarGroup[] = [
+    ...(primaryActions.length > 0 ? [{ id: 'ai-eval-primary', actions: primaryActions }] : []),
     {
       id: 'ai-eval-reset',
       actions: [
@@ -901,12 +942,6 @@ export default function AiEvaluationPage() {
   }
 
   function renderFrameworkCommandBar() {
-    const extractionStatusLabel = frameworkRunning
-      ? '停止解析'
-      : visibleFrameworkItems.length
-        ? '重新解析'
-        : '开始解析';
-
     return (
       <section className="ai-eval-command-bar">
         <div>
@@ -920,17 +955,6 @@ export default function AiEvaluationPage() {
             <span>已识别标段 · {detectedSection.label}</span>
           </div>
         )}
-        <button
-          type="button"
-          className={frameworkRunning ? 'secondary-action' : 'primary-action'}
-          onClick={() => frameworkRunning
-            ? void cancelFrameworkExtraction()
-            : void prepareFrameworkExtraction(true)
-          }
-          disabled={!tenderDocument}
-        >
-          {extractionStatusLabel}
-        </button>
       </section>
     );
   }
@@ -1055,15 +1079,6 @@ export default function AiEvaluationPage() {
 
   function renderScoringPanel() {
     const isScoringCancelled = scoringStatus === 'cancelled';
-    const scoringActionLabel = scoringRunning
-      ? '停止评标'
-      : isScoringCancelled
-        ? scoringResults.length > 0
-          ? '继续评标'
-          : '开始评标'
-        : scoringResults.length > 0
-          ? '重新评标'
-          : '开始评标';
 
     return (
       <div className="ai-eval-scoring-panel">
@@ -1074,19 +1089,6 @@ export default function AiEvaluationPage() {
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             {renderStatusBadge(scoringStatus, scoringStatus === 'success' ? `${scoringResults.length} 项已完成` : isScoringCancelled ? `${scoringResults.length} 项已评` : undefined)}
-            <button
-              type="button"
-              className={scoringRunning ? 'secondary-action' : 'primary-action'}
-              onClick={() => scoringRunning
-                ? void cancelEvaluationRun()
-                : isScoringCancelled && scoringResults.length > 0
-                  ? void prepareEvaluationRun(true, true)
-                  : void prepareEvaluationRun(Boolean(scoringResults.length) || scoringStatus === 'error')
-              }
-              disabled={!frameworkItems.length || !bidDocument || frameworkRunning}
-            >
-              {scoringActionLabel}
-            </button>
           </div>
         </div>
 
@@ -1362,7 +1364,7 @@ export default function AiEvaluationPage() {
         renderReportPanel()
       )}
 
-      <FloatingToolbar groups={toolbarGroups} label="AI评标工具条" />
+      <FloatingToolbar groups={toolbarGroups} label="AI评标工具条" docked />
     </div>
   );
 }

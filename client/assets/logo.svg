@@ -1,0 +1,50 @@
+<svg width="256" height="256" viewBox="0 0 256 256" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="brand" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#4F8CFF"/>
+      <stop offset="55%" stop-color="#6B7DF2"/>
+      <stop offset="100%" stop-color="#8B5CF6"/>
+    </linearGradient>
+    <linearGradient id="glint" x1="0.2" y1="0" x2="0.8" y2="0.6">
+      <stop offset="0%" stop-color="rgba(255,255,255,0.5)"/>
+      <stop offset="100%" stop-color="rgba(255,255,255,0)"/>
+    </linearGradient>
+  </defs>
+
+  <!-- droplet body -->
+  <path fill="url(#brand)"
+    d="M128 24
+       C 96 70, 64 108, 64 150
+       A 64 64 0 1 0 192 150
+       C 192 108, 160 70, 128 24 Z"/>
+
+  <!-- glossy highlight on upper-left -->
+  <path fill="url(#glint)"
+    d="M 100 62
+       C 112 42, 140 40, 154 52
+       C 138 60, 116 70, 108 86
+       C 102 82, 97 74, 100 62 Z"/>
+
+  <path fill="rgba(255,255,255,0.16)"
+    d="M 96 74
+       C 106 62, 122 60, 132 66
+       C 120 70, 108 80, 102 92
+       C 97 86, 95 79, 96 74 Z"/>
+
+  <!-- inner bottom water line -->
+  <path fill="rgba(255,255,255,0.14)"
+    d="M 80 156 A 48 48 0 0 0 176 156
+       C 173 184, 154 199, 128 199
+       C 102 199, 83 184, 80 156 Z"/>
+
+  <!-- three white ripples -->
+  <g fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" opacity="0.92">
+    <path d="M 88 154 Q 102 164 116 154"/>
+    <path d="M 78 174 Q 103 187 128 174 Q 153 187 178 174"/>
+    <path d="M 94 192 Q 111 201 128 192 Q 145 201 162 192"/>
+  </g>
+
+  <!-- AI spark, upper right -->
+  <path fill="#ffffff"
+    d="M 166 66 L 171 54 L 176 66 L 188 71 L 176 76 L 171 88 L 166 76 L 154 71 Z"/>
+</svg>

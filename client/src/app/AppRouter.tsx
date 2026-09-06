@@ -14,7 +14,7 @@ import RejectionCheckPage from '../features/rejection-check/pages/RejectionCheck
 import AiEvaluationPage from '../features/ai-evaluation/pages/AiEvaluationPage';
 import SettingsPage from '../features/settings/pages/SettingsPage';
 import TechnicalPlanHome from '../features/technical-plan/pages/TechnicalPlanHome';
-import SecondaryMenuPage from '../shared/ui/SecondaryMenuPage';
+import type { AppMenuItem } from '../shared/types/navigation';
 
 interface AppRouterProps {
   activeSection: SectionId;
@@ -28,21 +28,21 @@ function AppRouter({ activeSection, developerMode, onDeveloperModeChange, onSect
   const activeMenuItem = getAppMenuItemById(activeSection, developerMode);
   const [editingTemplateId, setEditingTemplateId] = useState<string | null>(null);
 
+  // If activeSection is a parent menu (has children), land on its first child that has no notice,
+  // so users always arrive at a real working page instead of an empty selection screen.
+  const resolvedSection: SectionId = (activeMenuItem?.children?.length ? resolveFirstChild(activeMenuItem) : null) ?? activeSection;
+
   useEffect(() => {
     if (activeSection !== 'my-templates') {
       setEditingTemplateId(null);
     }
   }, [activeSection]);
 
-  if (activeMenuItem?.children?.length) {
-    return <SecondaryMenuPage menuItem={activeMenuItem} onNavigate={onSectionChange} />;
-  }
-
   if (isDeveloperDemoSection(activeSection)) {
     return <DeveloperDemoPage sectionId={activeSection} />;
   }
 
-  switch (activeSection) {
+  switch (resolvedSection) {
     case 'technical-plan':
       return <TechnicalPlanHome workflowKind="technical-plan" registerLeaveGuard={registerLeaveGuard} onSectionChange={onSectionChange} />;
     case 'existing-plan-expansion':
@@ -78,6 +78,11 @@ function AppRouter({ activeSection, developerMode, onDeveloperModeChange, onSect
     default:
       return null;
   }
+}
+
+function resolveFirstChild(menuItem: AppMenuItem): SectionId | null {
+  const child = menuItem.children?.find((candidate) => !candidate.notice);
+  return child ? child.id : null;
 }
 
 export default AppRouter;

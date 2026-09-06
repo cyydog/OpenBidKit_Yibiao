@@ -1,16 +1,16 @@
 /* [1-25] root vars + universal box-sizing reset */
 :root {
-  --yb-primary: #2174fd;
-  --yb-primary-hover: #4098fc;
-  --yb-primary-deep: #155bd7;
-  --yb-violet: #5b54d3;
-  --yb-bg: #fafcff;
+  --yb-primary: #4f8cff;
+  --yb-primary-hover: #6aa5ff;
+  --yb-primary-deep: #3a6fe0;
+  --yb-violet: #8b5cf6;
+  --yb-bg: #f6f4f0;
   --yb-surface: #ffffff;
-  --yb-border: #e6e9f0;
-  --yb-border-soft: #eef2f9;
-  --yb-text: #1c2536;
-  --yb-text-soft: #66707f;
-  --yb-text-muted: #98a2b3;
+  --yb-border: #e6e0d7;
+  --yb-border-soft: #efece5;
+  --yb-text: #26282e;
+  --yb-text-soft: #6e7078;
+  --yb-text-muted: #9c9890;
 
   /* 语义色：成功 / 警告 / 危险，各含主色、深文字、浅背景、边框四档 */
   --yb-success: #168a4a;
@@ -27,22 +27,22 @@
   --yb-danger-border: #f3c8c0;
 
   /* 圆角阶梯：胶囊用 pill，卡片用 xl，面板内容块用 lg/md，小控件用 sm */
-  --yb-radius-sm: 8px;
-  --yb-radius-md: 12px;
-  --yb-radius-lg: 16px;
+  --yb-radius-sm: 9px;
+  --yb-radius-md: 13px;
+  --yb-radius-lg: 18px;
   --yb-radius-xl: 24px;
   --yb-radius-pill: 999px;
 
-  /* 分层阴影体系：由弱到强，元素层级越高、越需要强调，阴影越重 */
-  --yb-shadow-xs: 0 2px 8px rgba(23, 32, 51, 0.04);
-  --yb-shadow-sm: 0 8px 20px rgba(33, 116, 253, 0.05);
-  --yb-shadow: 0 18px 40px rgba(33, 116, 253, 0.07);
-  --yb-shadow-lg: 0 30px 64px rgba(33, 116, 253, 0.11), 0 10px 26px rgba(23, 32, 51, 0.06);
-  --yb-shadow-hover: 0 22px 46px rgba(33, 116, 253, 0.16), 0 8px 18px rgba(23, 32, 51, 0.08);
-  --yb-shadow-modal: 0 28px 72px rgba(23, 32, 51, 0.16);
+  /* 分层阴影体系：由弱到强；换成暖柔散射，适配玻璃拟态 */
+  --yb-shadow-xs: 0 1px 3px rgba(62, 51, 35, 0.04);
+  --yb-shadow-sm: 0 10px 24px rgba(62, 51, 35, 0.05);
+  --yb-shadow: 0 16px 36px rgba(62, 51, 35, 0.07);
+  --yb-shadow-lg: 0 28px 60px rgba(62, 51, 35, 0.10), 0 12px 28px rgba(62, 51, 35, 0.05);
+  --yb-shadow-hover: 0 20px 44px rgba(79, 140, 255, 0.14), 0 10px 22px rgba(62, 51, 35, 0.06);
+  --yb-shadow-modal: 0 22px 60px rgba(62, 51, 35, 0.14);
 
   /* 统一键盘焦点环 */
-  --yb-focus-ring: 0 0 0 3px rgba(33, 116, 253, 0.22);
+  --yb-focus-ring: 0 0 0 3px rgba(79, 140, 255, 0.22);
 
   /* 统一过渡节奏：交互反馈用更快的 ease-out，跨状态切换用更柔和的曲线 */
   --yb-ease: cubic-bezier(0.16, 1, 0.3, 1);
@@ -52,6 +52,15 @@
   /* Toast 始终位于应用内所有弹窗、遮罩和全屏预览之上。 */
   --yb-z-toast: 2147483647;
   --yb-z-agent-question: 2000;
+
+  /* Style C 玻璃拟态系统：只给最外层容器加 blur，内容阅读区保持不透明 */
+  --yb-glass: rgba(255, 255, 255, 0.72);
+  --yb-glass-strong: rgba(255, 255, 255, 0.9);
+  --yb-glass-weak: rgba(255, 255, 255, 0.55);
+  --yb-glass-edge: rgba(255, 255, 255, 0.65);
+  --yb-backdrop: blur(20px) saturate(1.35);
+  --yb-glow-blue: 0 10px 28px rgba(79, 140, 255, 0.14);
+  --yb-glow-violet: 0 10px 28px rgba(139, 92, 246, 0.14);
 
   color: var(--yb-text);
   background: var(--yb-bg);
@@ -117,7 +126,7 @@ button:focus-visible,
 a:focus-visible,
 [role='button']:focus-visible,
 [tabindex]:focus-visible {
-  outline: 2px solid rgba(33, 116, 253, 0.55);
+  outline: 2px solid rgba(79, 140, 255, 0.55);
   outline-offset: 2px;
 }
 

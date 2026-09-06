@@ -7,9 +7,9 @@
   padding: 32px;
   color: var(--yb-text);
   background:
-    radial-gradient(circle at 72% 18%, rgba(33, 116, 253, 0.16), transparent 28%),
-    radial-gradient(circle at 24% 22%, rgba(91, 84, 211, 0.12), transparent 30%),
-    linear-gradient(180deg, #ffffff 0%, var(--yb-bg) 52%, #f1f6ff 100%);
+    radial-gradient(circle at 72% 18%, rgba(79, 140, 255, 0.16), transparent 28%),
+    radial-gradient(circle at 24% 22%, rgba(139, 92, 246, 0.12), transparent 30%),
+    linear-gradient(180deg, #ffffff 0%, var(--yb-bg) 52%, #F4F1EA 100%);
 }
 
 .workspace-database-card {
@@ -18,10 +18,12 @@
   align-items: center;
   gap: 22px;
   padding: 30px;
-  background: rgba(255, 255, 255, 0.92);
-  border: 1px solid rgba(228, 233, 240, 0.86);
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid var(--yb-glass-edge);
   border-radius: var(--yb-radius-xl);
   box-shadow: var(--yb-shadow);
+  backdrop-filter: var(--yb-backdrop);
+  -webkit-backdrop-filter: var(--yb-backdrop);
 }
 
 .workspace-database-mark {
@@ -36,7 +38,7 @@
   font-weight: 800;
   background: linear-gradient(135deg, var(--yb-primary), var(--yb-violet));
   border-radius: var(--yb-radius-xl);
-  box-shadow: 0 16px 34px rgba(33, 116, 253, 0.22);
+  box-shadow: 0 16px 34px rgba(79, 140, 255, 0.22);
 }
 
 .workspace-database-mark span {
@@ -162,7 +164,7 @@
   padding: 24px;
   overflow: auto;
   background: #ffffff;
-  border: 1px solid rgba(228, 233, 240, 0.9);
+  border: 1px solid rgba(226, 219, 208, 0.9);
   border-radius: var(--yb-radius-xl);
   box-shadow: var(--yb-shadow-modal);
   transform: translate(-50%, -50%);
@@ -187,8 +189,8 @@
   align-items: center;
   gap: 10px;
   padding: 12px;
-  background: rgba(33, 116, 253, 0.06);
-  border: 1px solid rgba(33, 116, 253, 0.12);
+  background: rgba(79, 140, 255, 0.06);
+  border: 1px solid rgba(79, 140, 255, 0.12);
   border-radius: var(--yb-radius-md);
 }
 
@@ -289,7 +291,7 @@
   padding: 24px;
   overflow: hidden;
   background: #ffffff;
-  border: 1px solid rgba(228, 233, 240, 0.9);
+  border: 1px solid rgba(226, 219, 208, 0.9);
   border-radius: var(--yb-radius-xl);
   box-shadow: var(--yb-shadow-modal);
   transform: translate(-50%, -50%);
@@ -317,7 +319,7 @@
   padding: 14px;
   overflow: hidden;
   background: #ffffff;
-  border: 1px solid rgba(228, 233, 240, 0.9);
+  border: 1px solid rgba(226, 219, 208, 0.9);
   border-radius: 22px;
   box-shadow: 0 32px 86px rgba(9, 14, 28, 0.34);
   transform: translate(-50%, -50%);
@@ -375,7 +377,7 @@
   padding: 24px;
   overflow: hidden;
   background: #ffffff;
-  border: 1px solid rgba(228, 233, 240, 0.92);
+  border: 1px solid rgba(226, 219, 208, 0.92);
   border-radius: var(--yb-radius-xl);
   box-shadow: var(--yb-shadow-modal);
   transform: translate(-50%, -50%);
@@ -424,7 +426,7 @@
 
 .document-parse-notice-close:hover {
   color: var(--yb-text);
-  background: rgba(33, 116, 253, 0.08);
+  background: rgba(79, 140, 255, 0.08);
 }
 
 .document-parse-notice-body {
@@ -467,7 +469,7 @@
   padding: 22px;
   overflow: hidden;
   background: #ffffff;
-  border: 1px solid rgba(228, 233, 240, 0.92);
+  border: 1px solid rgba(226, 219, 208, 0.92);
   border-radius: var(--yb-radius-xl);
   box-shadow: 0 32px 86px rgba(23, 32, 51, 0.18);
   transform: translate(-50%, -50%);
@@ -538,15 +540,15 @@
   font-size: 12px;
   font-weight: 800;
   background: rgba(23, 32, 51, 0.05);
-  border: 1px solid rgba(228, 233, 240, 0.72);
+  border: 1px solid rgba(226, 219, 208, 0.72);
   border-radius: var(--yb-radius-pill);
 }
 
 .ai-http-error-preview {
   min-height: 0;
   overflow: hidden;
-  background: #f8fafc;
-  border: 1px solid rgba(228, 233, 240, 0.9);
+  background: #F8F5F0;
+  border: 1px solid rgba(226, 219, 208, 0.9);
   border-radius: var(--yb-radius-lg);
 }
 
@@ -658,7 +660,7 @@
 .remote-notice-content blockquote {
   padding: 10px 14px;
   color: var(--yb-text-soft);
-  background: rgba(33, 116, 253, 0.06);
+  background: rgba(79, 140, 255, 0.06);
   border-left: 4px solid var(--yb-primary);
   border-radius: 0 12px 12px 0;
 }
@@ -680,7 +682,7 @@
 .remote-notice-content code {
   padding: 2px 6px;
   color: var(--yb-primary-deep);
-  background: rgba(33, 116, 253, 0.08);
+  background: rgba(79, 140, 255, 0.08);
   border-radius: var(--yb-radius-sm);
 }
 

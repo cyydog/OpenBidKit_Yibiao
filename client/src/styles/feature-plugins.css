@@ -15,9 +15,9 @@
   overflow: hidden;
   padding: 28px;
   background:
-    radial-gradient(circle at 95% 0%, rgba(33, 116, 253, 0.1), transparent 28%),
+    radial-gradient(circle at 95% 0%, rgba(79, 140, 255, 0.1), transparent 28%),
     rgba(255, 255, 255, 0.92);
-  border: 1px solid rgba(228, 233, 240, 0.88);
+  border: 1px solid rgba(226, 219, 208, 0.88);
   border-radius: var(--yb-radius-xl);
   box-shadow: var(--yb-shadow);
 }
@@ -79,7 +79,7 @@
   gap: 14px;
   padding: 20px;
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(248, 250, 253, 0.86));
+    linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(246, 244, 240, 0.86));
   border: 1px solid var(--yb-border-soft);
   border-radius: var(--yb-radius-xl);
   box-shadow: 0 14px 34px rgba(23, 32, 51, 0.04);
@@ -87,8 +87,8 @@
 }
 
 .plugin-card:hover {
-  border-color: rgba(33, 116, 253, 0.22);
-  box-shadow: 0 18px 42px rgba(33, 116, 253, 0.11);
+  border-color: rgba(79, 140, 255, 0.22);
+  box-shadow: 0 18px 42px rgba(79, 140, 255, 0.11);
   transform: translateY(-1px);
 }
 
@@ -106,15 +106,15 @@
   place-items: center;
   overflow: hidden;
   object-fit: cover;
-  background: #f8fbff;
+  background: #F8F5F0;
   border: 1px solid var(--yb-border-soft);
   border-radius: 13px;
 }
 
 .plugin-card-icon.is-placeholder {
   font-size: 24px;
-  background: linear-gradient(150deg, rgba(33, 116, 253, 0.12), rgba(91, 84, 211, 0.08));
-  border-color: rgba(33, 116, 253, 0.12);
+  background: linear-gradient(150deg, rgba(79, 140, 255, 0.12), rgba(139, 92, 246, 0.08));
+  border-color: rgba(79, 140, 255, 0.12);
 }
 
 .plugin-card-title {
@@ -156,8 +156,8 @@
   color: var(--yb-primary);
   font-size: 12px;
   font-weight: 700;
-  background: rgba(33, 116, 253, 0.08);
-  border: 1px solid rgba(33, 116, 253, 0.12);
+  background: rgba(79, 140, 255, 0.08);
+  border: 1px solid rgba(79, 140, 255, 0.12);
   border-radius: var(--yb-radius-pill);
 }
 
@@ -194,15 +194,15 @@
   color: var(--yb-text-soft);
   font-size: 12px;
   font-weight: 700;
-  background: #f2f5f9;
+  background: #F1EEE7;
   border: 1px solid var(--yb-border-soft);
   border-radius: var(--yb-radius-pill);
 }
 
 .plugin-status-pill.is-installed {
   color: #36547c;
-  background: rgba(33, 116, 253, 0.07);
-  border-color: rgba(33, 116, 253, 0.12);
+  background: rgba(79, 140, 255, 0.07);
+  border-color: rgba(79, 140, 255, 0.12);
 }
 
 .plugin-status-pill.is-enabled {
@@ -262,7 +262,7 @@
   gap: 16px;
   padding: 24px;
   background: #ffffff;
-  border: 1px solid rgba(228, 233, 240, 0.9);
+  border: 1px solid rgba(226, 219, 208, 0.9);
   border-radius: var(--yb-radius-xl);
   box-shadow: var(--yb-shadow-modal);
   transform: translate(-50%, -50%);

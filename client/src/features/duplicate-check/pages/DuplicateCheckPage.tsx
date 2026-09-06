@@ -1078,7 +1078,7 @@ function DuplicateCheckPage() {
         <DuplicateAnalysisPane activeTab={activeAnalysisTab} onTabChange={setActiveAnalysisTab} metadataAnalysis={metadataAnalysis} outlineAnalysis={outlineAnalysis} contentAnalysis={contentAnalysis} imageAnalysis={imageAnalysis} bidFiles={bidFiles} startingAnalysis={startingAnalysis || analysisTask?.status === 'running'} onRerun={() => startDuplicateAnalysis(true)} />
       )}
 
-      <FloatingToolbar groups={toolbarGroups} label="标书查重工具条" />
+      <FloatingToolbar groups={toolbarGroups} label="标书查重工具条" docked />
     </div>
   );
 }

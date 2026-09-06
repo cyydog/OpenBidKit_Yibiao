@@ -1,4 +1,4 @@
-const { app, BrowserWindow, nativeTheme, shell, protocol, net } = require('electron');
+const { app, BrowserWindow, nativeTheme, shell, protocol, net, nativeImage } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -319,7 +319,7 @@ function createMainWindow() {
     minWidth: 1040,
     minHeight: 720,
     backgroundColor: '#f8fafd',
-    title: '易标投标工具箱',
+    title: '安智荟招投标智能体',
     icon: fs.existsSync(iconPath) ? iconPath : undefined,
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     webPreferences: {
@@ -466,6 +466,12 @@ function openDeveloperAgentMonitorWindow() {
 
 app.whenReady().then(() => {
   nativeTheme.themeSource = 'light';
+  if (process.platform === 'darwin' && app.dock) {
+    const dockIconPath = path.join(__dirname, '../assets/icon_512.png');
+    if (fs.existsSync(dockIconPath)) {
+      app.dock.setIcon(dockIconPath);
+    }
+  }
   registerAssetProtocol();
   const mainWindow = createMainWindow();
   scheduleGpuStartupProbeClear(mainWindow);

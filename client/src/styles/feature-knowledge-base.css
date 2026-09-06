@@ -14,7 +14,7 @@
   background: rgba(255, 255, 255, 0.88);
   border: 1px solid var(--yb-border-soft);
   border-radius: var(--yb-radius-lg);
-  box-shadow: 0 10px 28px rgba(33, 116, 253, 0.08);
+  box-shadow: 0 10px 28px rgba(79, 140, 255, 0.08);
 }
 
 .knowledge-breadcrumb {
@@ -50,7 +50,7 @@
   color: #ffffff;
   background: linear-gradient(135deg, var(--yb-primary), var(--yb-violet));
   border-color: transparent;
-  box-shadow: 0 10px 24px rgba(33, 116, 253, 0.16);
+  box-shadow: 0 10px 24px rgba(79, 140, 255, 0.16);
 }
 
 .knowledge-create-folder-bar {
@@ -61,7 +61,7 @@
   background: rgba(255, 255, 255, 0.88);
   border: 1px solid var(--yb-border-soft);
   border-radius: var(--yb-radius-lg);
-  box-shadow: 0 10px 28px rgba(33, 116, 253, 0.08);
+  box-shadow: 0 10px 28px rgba(79, 140, 255, 0.08);
 }
 
 .knowledge-create-folder-bar input {
@@ -78,7 +78,7 @@
 }
 
 .knowledge-create-folder-bar input:focus {
-  border-color: rgba(33, 116, 253, 0.5);
+  border-color: rgba(79, 140, 255, 0.5);
   box-shadow: var(--yb-focus-ring);
 }
 
@@ -162,9 +162,9 @@
 }
 
 .knowledge-folder-card.is-drop-target {
-  background: rgba(33, 116, 253, 0.14);
-  border-color: rgba(33, 116, 253, 0.48);
-  box-shadow: 0 12px 28px rgba(33, 116, 253, 0.16);
+  background: rgba(79, 140, 255, 0.14);
+  border-color: rgba(79, 140, 255, 0.48);
+  box-shadow: 0 12px 28px rgba(79, 140, 255, 0.16);
 }
 
 .knowledge-folder-row,
@@ -195,8 +195,8 @@
 
 .knowledge-drag-handle:hover {
   color: var(--yb-primary);
-  background: rgba(33, 116, 253, 0.1);
-  border-color: rgba(33, 116, 253, 0.18);
+  background: rgba(79, 140, 255, 0.1);
+  border-color: rgba(79, 140, 255, 0.18);
 }
 
 .knowledge-drag-handle[draggable="false"] {
@@ -220,13 +220,13 @@
 }
 
 .knowledge-folder-card.is-active {
-  background: rgba(33, 116, 253, 0.1);
-  border-color: rgba(33, 116, 253, 0.35);
+  background: rgba(79, 140, 255, 0.1);
+  border-color: rgba(79, 140, 255, 0.35);
 }
 
 .knowledge-folder-card:hover:not(.is-active):not(.is-dragging) {
   background: #ffffff;
-  border-color: rgba(33, 116, 253, 0.18);
+  border-color: rgba(79, 140, 255, 0.18);
   box-shadow: var(--yb-shadow-sm);
 }
 
@@ -238,7 +238,7 @@
   height: 34px;
   color: var(--yb-primary);
   font-weight: 800;
-  background: rgba(33, 116, 253, 0.12);
+  background: rgba(79, 140, 255, 0.12);
   border-radius: var(--yb-radius-md);
 }
 
@@ -260,8 +260,8 @@
 }
 
 .knowledge-folder-actions button:hover:not(:disabled) {
-  background: rgba(33, 116, 253, 0.08);
-  border-color: rgba(33, 116, 253, 0.2);
+  background: rgba(79, 140, 255, 0.08);
+  border-color: rgba(79, 140, 255, 0.2);
 }
 
 .knowledge-folder-card strong,
@@ -318,7 +318,7 @@
 
 .knowledge-document-card:hover:not(.is-dragging) {
   background: #ffffff;
-  border-color: rgba(33, 116, 253, 0.16);
+  border-color: rgba(79, 140, 255, 0.16);
   box-shadow: var(--yb-shadow-sm);
 }
 
@@ -329,9 +329,9 @@
   left: 14px;
   height: 3px;
   content: '';
-  background: linear-gradient(90deg, var(--yb-primary), #7c3aed);
+  background: linear-gradient(90deg, var(--yb-primary), #8b5cf6);
   border-radius: var(--yb-radius-pill);
-  box-shadow: 0 0 0 4px rgba(33, 116, 253, 0.12);
+  box-shadow: 0 0 0 4px rgba(79, 140, 255, 0.12);
 }
 
 .knowledge-document-card.is-drop-before::before {
@@ -386,7 +386,7 @@
 .knowledge-status.is-ready_for_matching,
 .knowledge-status.is-saving {
   color: var(--yb-primary);
-  background: rgba(33, 116, 253, 0.12);
+  background: rgba(79, 140, 255, 0.12);
 }
 
 .knowledge-document-actions,
@@ -410,8 +410,8 @@
 
 .knowledge-document-actions button:hover:not(:disabled) {
   color: var(--yb-primary);
-  background: rgba(33, 116, 253, 0.06);
-  border-color: rgba(33, 116, 253, 0.2);
+  background: rgba(79, 140, 255, 0.06);
+  border-color: rgba(79, 140, 255, 0.2);
 }
 
 .knowledge-document-actions button:disabled {
@@ -448,8 +448,8 @@
   color: var(--yb-primary);
   font-size: 13px;
   font-weight: 800;
-  background: rgba(33, 116, 253, 0.08);
-  border: 1px solid rgba(33, 116, 253, 0.16);
+  background: rgba(79, 140, 255, 0.08);
+  border: 1px solid rgba(79, 140, 255, 0.16);
   border-radius: var(--yb-radius-md);
   cursor: pointer;
   user-select: none;
@@ -457,7 +457,7 @@
 }
 
 .knowledge-item-source-action:hover {
-  background: rgba(33, 116, 253, 0.12);
+  background: rgba(79, 140, 255, 0.12);
 }
 
 .knowledge-item-content {
@@ -503,7 +503,7 @@
   width: min(1040px, calc(100vw - 48px));
   height: min(820px, calc(100vh - 48px));
   background: #ffffff;
-  border: 1px solid rgba(228, 233, 240, 0.9);
+  border: 1px solid rgba(226, 219, 208, 0.9);
   border-radius: var(--yb-radius-xl);
   box-shadow: 0 28px 80px rgba(0, 0, 0, 0.26);
   transform: translate(-50%, -50%);
@@ -588,7 +588,7 @@
 }
 
 .knowledge-item-content th {
-  background: #f1f6ff;
+  background: #F4F1EA;
 }
 
 .knowledge-item-card pre {
@@ -727,7 +727,7 @@
 .knowledge-analysis-report span {
   padding: 6px 10px;
   font-size: 12px;
-  background: rgba(33, 116, 253, 0.08);
+  background: rgba(79, 140, 255, 0.08);
   border-radius: var(--yb-radius-pill);
 }
 
@@ -761,7 +761,7 @@
   color: var(--yb-primary-deep);
   text-overflow: ellipsis;
   white-space: nowrap;
-  background: rgba(33, 116, 253, 0.08);
+  background: rgba(79, 140, 255, 0.08);
   border-radius: var(--yb-radius-sm);
 }
 

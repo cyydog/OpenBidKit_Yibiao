@@ -1,5 +1,5 @@
 import * as Tooltip from '@radix-ui/react-tooltip';
-import { useState, type ComponentType, type ReactElement, type SVGProps } from 'react';
+import { useEffect, useMemo, useState, type ComponentType, type ReactElement, type SVGProps } from 'react';
 import { getAppMenuItems, getParentMenuItemBySection } from '../app/menuConfig';
 import type { AppMenuItem, SectionId } from '../shared/types/navigation';
 import { useToast } from '../shared/ui';
@@ -41,11 +41,53 @@ const USER_GUIDE_URL = 'https://wiki.agnet.top/';
 
 function Sidebar({ activeSection, developerMode, onSectionChange }: SidebarProps) {
   const [collapsed, setCollapsed] = useState(false);
+  const [expandedParentId, setExpandedParentId] = useState<SectionId | null>(null);
   const { showToast } = useToast();
   const menuItems = getAppMenuItems(developerMode);
   const activeParent = getParentMenuItemBySection(activeSection, developerMode);
 
+  // Keep the active parent's inline submenu open. Clicking another parent sets
+  // the same state, so the accordion always reflects the current section.
+  useEffect(() => {
+    if (activeParent?.id) {
+      setExpandedParentId(activeParent.id);
+    }
+  }, [activeParent?.id]);
+
   const handleMenuItemClick = (item: AppMenuItem) => {
+    if (!item.notice) {
+      onSectionChange(item.id);
+      return;
+    }
+
+    showToast(item.notice.message, 'info', {
+      duration: 7000,
+      actions: item.notice.externalUrl ? [
+        {
+          label: item.notice.actionLabel || '打开链接',
+          variant: 'primary',
+          onClick: () => openExternalUrl(item.notice?.externalUrl || ''),
+        },
+      ] : undefined,
+    });
+  };
+
+  const handleParentClick = (item: AppMenuItem) => {
+    if (!item.children?.length) {
+      handleMenuItemClick(item);
+      return;
+    }
+
+    if (collapsed) {
+      setCollapsed(false);
+      setExpandedParentId(item.id);
+      return;
+    }
+
+    setExpandedParentId((current) => (current === item.id ? null : item.id));
+  };
+
+  const handleChildClick = (item: AppMenuItem) => {
     if (!item.notice) {
       onSectionChange(item.id);
       return;
@@ -72,8 +114,8 @@ function Sidebar({ activeSection, developerMode, onSectionChange }: SidebarProps
           <img src={logoUrl} alt="" />
         </div>
         <div className="brand-copy">
-          <span>易标</span>
-          <strong>投标工具箱</strong>
+          <span>安智荟</span>
+          <strong>招投标智能体</strong>
         </div>
       </div>
 
@@ -89,15 +131,17 @@ function Sidebar({ activeSection, developerMode, onSectionChange }: SidebarProps
       <nav className="sidebar-nav" aria-label="主菜单">
         {menuItems.map((item) => {
           const Icon = navigationIcons[item.id];
+          const hasChildren = Boolean(item.children?.length);
+          const isExpanded = expandedParentId === item.id;
           const isActive = item.id === activeSection || activeParent?.id === item.id;
-          const button = (
+          const parentButton = (
             <button
-              key={item.id}
               type="button"
-              className={`nav-item ${isActive ? 'is-active' : ''}`}
-              onClick={() => handleMenuItemClick(item)}
+              className={`nav-item ${hasChildren ? 'has-children' : ''} ${isActive ? 'is-active' : ''} ${isExpanded ? 'is-expanded' : ''}`}
+              onClick={() => handleParentClick(item)}
               aria-label={item.label}
               aria-current={isActive ? 'page' : undefined}
+              aria-expanded={hasChildren ? isExpanded : undefined}
             >
               <span className="nav-icon" aria-hidden="true">
                 <Icon />
@@ -106,10 +150,50 @@ function Sidebar({ activeSection, developerMode, onSectionChange }: SidebarProps
                 <strong>{item.label}</strong>
                 <small>{item.description}</small>
               </span>
+              {hasChildren && !collapsed && (
+                <span className="nav-chevron" aria-hidden="true">
+                  <ChevronRightIcon />
+                </span>
+              )}
             </button>
           );
 
-          return collapsed ? wrapTooltip(item.label, button) : button;
+          if (collapsed || !hasChildren) {
+            return wrapTooltip(item.label, parentButton);
+          }
+
+          return (
+            <div className="sidebar-nav-group" key={item.id}>
+              {parentButton}
+              {isExpanded && (
+                <div className="sidebar-submenu" role="list" aria-label={`${item.label} 二级菜单`}>
+                  {item.children?.map((child) => {
+                    const ChildIcon = navigationIcons[child.id];
+                    const isChildActive = activeSection === child.id;
+                    const childButton = (
+                      <button
+                        type="button"
+                        className={`nav-sub-item ${isChildActive ? 'is-active' : ''}`}
+                        onClick={() => handleChildClick(child)}
+                        aria-label={child.label}
+                        aria-current={isChildActive ? 'page' : undefined}
+                        role="listitem"
+                      >
+                        <span className="nav-sub-icon" aria-hidden="true">
+                          <ChildIcon />
+                        </span>
+                        <span className="nav-sub-copy">
+                          <strong>{child.label}</strong>
+                          <small>{child.description}</small>
+                        </span>
+                      </button>
+                    );
+                    return collapsed ? wrapTooltip(child.label, childButton) : childButton;
+                  })}
+                </div>
+              )}
+            </div>
+          );
         })}
       </nav>
 
@@ -302,6 +386,14 @@ function ChevronIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" {...props}>
       <path d="m14 7-5 5 5 5" />
+    </svg>
+  );
+}
+
+function ChevronRightIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" {...props}>
+      <path d="m9 6 6 6-6 6" />
     </svg>
   );
 }

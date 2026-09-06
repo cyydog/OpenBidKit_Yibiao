@@ -1463,7 +1463,7 @@ function TechnicalPlanHome({ workflowKind, registerLeaveGuard, onSectionChange }
         </Dialog.Portal>
       </Dialog.Root>
 
-      <FloatingToolbar groups={toolbarGroups} label="技术方案工具条" />
+    <FloatingToolbar groups={toolbarGroups} label="技术方案工具条" docked />
     </div>
   );
 }

@@ -42,7 +42,7 @@
   color: #243047;
   white-space: pre-wrap;
   word-break: break-word;
-  background: #f5f8ff;
+  background: #F7F4EE;
   border: 1px solid var(--yb-border-soft);
   border-radius: var(--yb-radius-lg);
 }
@@ -149,7 +149,7 @@
 
 .developer-expansion-replace-field select:focus,
 .developer-expansion-replace-field textarea:focus {
-  border-color: rgba(33, 116, 253, 0.5);
+  border-color: rgba(79, 140, 255, 0.5);
   box-shadow: var(--yb-focus-ring);
 }
 
@@ -179,7 +179,7 @@
   gap: 8px;
   margin-top: 16px;
   padding: 18px;
-  background: #f8fafc;
+  background: #F8F5F0;
   border: 1px solid var(--yb-border-soft);
   border-radius: var(--yb-radius-xl);
 }
@@ -216,7 +216,7 @@
   display: grid;
   gap: 6px;
   padding: 14px;
-  background: linear-gradient(135deg, rgba(248, 250, 253, 0.94), rgba(255, 255, 255, 0.98));
+  background: linear-gradient(135deg, rgba(246, 244, 240, 0.94), rgba(255, 255, 255, 0.98));
   border: 1px solid var(--yb-border-soft);
   border-radius: var(--yb-radius-lg);
 }
@@ -234,7 +234,7 @@
   color: #243047;
   white-space: pre-wrap;
   word-break: break-word;
-  background: #f8fafc;
+  background: #F8F5F0;
   border: 1px solid var(--yb-border-soft);
   border-radius: var(--yb-radius-lg);
 }
@@ -277,7 +277,7 @@
   overflow: hidden;
   padding: 32px;
   background:
-    radial-gradient(circle at 86% 14%, rgba(91, 84, 211, 0.18), transparent 32%),
+    radial-gradient(circle at 86% 14%, rgba(139, 92, 246, 0.18), transparent 32%),
     linear-gradient(135deg, rgba(255, 255, 255, 0.98), rgba(246, 249, 255, 0.94));
 }
 
@@ -290,7 +290,7 @@
   color: #ffffff;
   background: linear-gradient(150deg, var(--yb-primary-deep), var(--yb-violet));
   border-radius: var(--yb-radius-xl);
-  box-shadow: 0 24px 54px rgba(33, 116, 253, 0.22);
+  box-shadow: 0 24px 54px rgba(79, 140, 255, 0.22);
 }
 
 .developer-secondary-accent-card span,
@@ -327,7 +327,7 @@
 .developer-secondary-metrics article,
 .developer-secondary-steps article,
 .developer-secondary-preview-list span {
-  background: linear-gradient(135deg, rgba(248, 250, 253, 0.9), rgba(255, 255, 255, 0.98));
+  background: linear-gradient(135deg, rgba(246, 244, 240, 0.9), rgba(255, 255, 255, 0.98));
   border: 1px solid var(--yb-border-soft);
   border-radius: var(--yb-radius-xl);
 }
@@ -414,7 +414,7 @@
 .demo-panel,
 .demo-preview-card {
   background: rgba(255, 255, 255, 0.94);
-  border: 1px solid rgba(228, 233, 240, 0.88);
+  border: 1px solid rgba(226, 219, 208, 0.88);
   border-radius: var(--yb-radius-xl);
   box-shadow: var(--yb-shadow);
 }
@@ -428,20 +428,20 @@
   overflow: hidden;
   padding: 30px;
   background:
-    radial-gradient(circle at 88% 18%, rgba(33, 116, 253, 0.18), transparent 32%),
-    linear-gradient(135deg, rgba(255, 255, 255, 0.97), rgba(248, 250, 253, 0.92));
+    radial-gradient(circle at 88% 18%, rgba(79, 140, 255, 0.18), transparent 32%),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.97), rgba(246, 244, 240, 0.92));
 }
 
 .business-bid-demo .demo-hero-card {
   background:
-    radial-gradient(circle at 88% 16%, rgba(91, 84, 211, 0.18), transparent 34%),
+    radial-gradient(circle at 88% 16%, rgba(139, 92, 246, 0.18), transparent 34%),
     linear-gradient(135deg, rgba(255, 255, 255, 0.98), rgba(245, 248, 255, 0.94));
 }
 
 .opportunity-hero-card {
   background:
     radial-gradient(circle at 88% 18%, rgba(64, 152, 252, 0.2), transparent 34%),
-    radial-gradient(circle at 24% 0%, rgba(91, 84, 211, 0.12), transparent 30%),
+    radial-gradient(circle at 24% 0%, rgba(139, 92, 246, 0.12), transparent 30%),
     linear-gradient(135deg, rgba(255, 255, 255, 0.98), rgba(247, 251, 255, 0.94));
 }
 
@@ -502,14 +502,14 @@
 .demo-dev-badge {
   padding: 9px 13px;
   color: var(--yb-primary-deep);
-  background: rgba(33, 116, 253, 0.1);
-  border: 1px solid rgba(33, 116, 253, 0.18);
+  background: rgba(79, 140, 255, 0.1);
+  border: 1px solid rgba(79, 140, 255, 0.18);
 }
 
 .demo-soft-pill {
   padding: 8px 12px;
   color: var(--yb-primary);
-  background: #f2f7ff;
+  background: #F4F1EA;
   border: 1px solid var(--yb-border-soft);
 }
 
@@ -522,7 +522,7 @@
 .demo-metric-stack article,
 .demo-signal-grid article {
   background: rgba(255, 255, 255, 0.88);
-  border: 1px solid rgba(33, 116, 253, 0.13);
+  border: 1px solid rgba(79, 140, 255, 0.13);
   border-radius: var(--yb-radius-xl);
 }
 
@@ -589,7 +589,7 @@
 .demo-step-list article,
 .demo-table-list article,
 .opportunity-card-list article {
-  background: linear-gradient(135deg, rgba(248, 250, 253, 0.9), rgba(255, 255, 255, 0.98));
+  background: linear-gradient(135deg, rgba(246, 244, 240, 0.9), rgba(255, 255, 255, 0.98));
   border: 1px solid var(--yb-border-soft);
   border-radius: var(--yb-radius-xl);
 }
@@ -662,7 +662,7 @@
   display: grid;
   gap: 10px;
   padding: 16px;
-  background: linear-gradient(180deg, #f8fafd, #ffffff);
+  background: linear-gradient(180deg, #F8F5F0, #ffffff);
   border: 1px solid var(--yb-border-soft);
   border-radius: var(--yb-radius-xl);
 }
@@ -683,9 +683,9 @@
   overflow: hidden;
   padding: 26px;
   text-align: center;
-  background: linear-gradient(145deg, rgba(23, 32, 51, 0.94), rgba(33, 116, 253, 0.72));
+  background: linear-gradient(145deg, rgba(23, 32, 51, 0.94), rgba(79, 140, 255, 0.72));
   border-radius: var(--yb-radius-xl);
-  box-shadow: 0 22px 54px rgba(33, 116, 253, 0.24);
+  box-shadow: 0 22px 54px rgba(79, 140, 255, 0.24);
 }
 
 .opportunity-radar-card span,
@@ -747,7 +747,7 @@
   color: var(--yb-primary);
   font-style: normal;
   font-weight: 900;
-  background: #eef4ff;
+  background: rgba(79, 140, 255, 0.1);
   border-radius: var(--yb-radius-lg);
 }
 
@@ -773,7 +773,7 @@
   position: relative;
   padding: 14px 16px 14px 42px;
   color: var(--yb-text-soft);
-  background: rgba(248, 250, 253, 0.9);
+  background: rgba(246, 244, 240, 0.9);
   border: 1px solid var(--yb-border-soft);
   border-radius: var(--yb-radius-lg);
 }
@@ -802,7 +802,7 @@ body.token-stats-transparent-root #root {
   height: 100vh;
   place-items: stretch;
   padding: 0;
-  color: #f7fbff;
+  color: #F5F2EC;
   background: transparent;
 }
 
@@ -857,7 +857,7 @@ body.token-stats-transparent-root #root {
 .token-stats-actions button {
   height: 30px;
   padding: 0 10px;
-  color: #f7fbff;
+  color: #F5F2EC;
   font: inherit;
   font-size: 12px;
   font-weight: 700;
@@ -1067,12 +1067,12 @@ body.agent-monitor-root #root {
 }
 
 .agent-monitor-task-list button:hover {
-  background: rgba(33, 116, 253, 0.04);
+  background: rgba(79, 140, 255, 0.04);
 }
 
 .agent-monitor-task-list button.is-active {
-  background: rgba(33, 116, 253, 0.09);
-  border-color: rgba(33, 116, 253, 0.16);
+  background: rgba(79, 140, 255, 0.09);
+  border-color: rgba(79, 140, 255, 0.16);
 }
 
 .agent-monitor-task-dot {
@@ -1084,7 +1084,7 @@ body.agent-monitor-root #root {
 
 .agent-monitor-task-dot.is-running {
   background: var(--yb-primary);
-  box-shadow: 0 0 0 3px rgba(33, 116, 253, 0.1);
+  box-shadow: 0 0 0 3px rgba(79, 140, 255, 0.1);
 }
 
 .agent-monitor-task-dot.is-success {
@@ -1375,7 +1375,7 @@ body.agent-monitor-root #root {
   align-items: flex-start;
   gap: 14px;
   padding: 12px;
-  background: #f8fafd;
+  background: #F8F5F0;
 }
 
 .agent-monitor-tool-body label {
@@ -1463,7 +1463,7 @@ body.agent-monitor-root #root {
   gap: 16px;
   padding: 0 14px;
   color: var(--yb-text-soft);
-  background: #fbfcfe;
+  background: #FBF9F3;
   border-bottom: 1px solid var(--yb-border-soft);
 }
 
@@ -1486,7 +1486,7 @@ body.agent-monitor-root #root {
   gap: 16px;
   padding: 0 14px;
   color: var(--yb-text-soft);
-  background: #fbfcfe;
+  background: #FBF9F3;
   border-bottom: 1px solid var(--yb-border-soft);
 }
 
@@ -1499,7 +1499,7 @@ body.agent-monitor-root #root {
   max-height: 540px;
   padding: 16px;
   overflow: auto;
-  background: #f8fafd;
+  background: #F8F5F0;
 }
 
 .agent-monitor-input-empty {
@@ -1507,7 +1507,7 @@ body.agent-monitor-root #root {
   padding: 14px;
   color: var(--yb-text-muted);
   font-size: 11px;
-  background: #f8fafd;
+  background: #F8F5F0;
 }
 
 .agent-monitor-document-view > section > pre,
@@ -1515,7 +1515,7 @@ body.agent-monitor-root #root {
   max-height: 540px;
   padding: 16px;
   overflow: auto;
-  background: #f8fafd;
+  background: #F8F5F0;
 }
 
 .agent-monitor-file-list {

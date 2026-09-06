@@ -22,9 +22,10 @@ export interface FloatingToolbarGroup {
 interface FloatingToolbarProps {
   groups: FloatingToolbarGroup[];
   label?: string;
+  docked?: boolean;
 }
 
-function FloatingToolbar({ groups, label = '页面工具条' }: FloatingToolbarProps) {
+function FloatingToolbar({ groups, label = '页面工具条', docked = false }: FloatingToolbarProps) {
   const toolbarRef = useRef<HTMLDivElement>(null);
   const dragStateRef = useRef({ startX: 0, startY: 0, left: 0, top: 0 });
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
@@ -105,24 +106,26 @@ function FloatingToolbar({ groups, label = '页面工具条' }: FloatingToolbarP
 
   return (
     <div
-      className={`floating-toolbar${dragging ? ' is-dragging' : ''}`}
+      className={`floating-toolbar${docked ? ' is-docked' : ''}${dragging ? ' is-dragging' : ''}`}
       role="toolbar"
       aria-label={label}
       ref={toolbarRef}
       style={position ? { left: position.left, top: position.top, right: 'auto', bottom: 'auto' } : undefined}
     >
-      <button
-        type="button"
-        className="floating-toolbar-drag-handle"
-        aria-label="拖动工具条"
-        onPointerDown={startDrag}
-        onPointerMove={drag}
-        onPointerUp={stopDrag}
-        onPointerCancel={stopDrag}
-        onDoubleClick={resetPosition}
-      >
-        <ToolbarDragIcon />
-      </button>
+      {!docked && (
+        <button
+          type="button"
+          className="floating-toolbar-drag-handle"
+          aria-label="拖动工具条"
+          onPointerDown={startDrag}
+          onPointerMove={drag}
+          onPointerUp={stopDrag}
+          onPointerCancel={stopDrag}
+          onDoubleClick={resetPosition}
+        >
+          <ToolbarDragIcon />
+        </button>
+      )}
       {visibleGroups.map((group, groupIndex) => (
         <div className="floating-toolbar-group" key={group.id}>
           {group.actions.map((action) => (

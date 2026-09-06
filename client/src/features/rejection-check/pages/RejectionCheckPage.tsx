@@ -1727,7 +1727,28 @@ function RejectionCheckPage() {
     );
   }
 
+  const primaryActions: Array<{ id: string; label: string; onClick: () => void; disabled: boolean; variant: 'primary' | 'secondary' }> = [];
+  if (step === 'items') {
+    primaryActions.push({
+      id: 'rejection-extract',
+      label: extractionRunning ? '停止解析' : visibleExtractionContent.trim() ? '重新解析' : '开始解析',
+      onClick: () => void prepareInvalidBidAndRejectionItems(Boolean(visibleExtractionContent.trim()) || visibleExtractionStatus === 'error'),
+      disabled: !tenderDocument,
+      variant: extractionRunning ? 'secondary' : 'primary',
+    });
+  } else if (step === 'results') {
+    primaryActions.push({
+      id: 'rejection-check-run',
+      label: checkActionLabel,
+      onClick: startCheckWithOptions,
+      disabled: checkRunning || extractionRunning || !bidDocuments.length
+        || (checkOptions.rejectionCheck && (visibleExtractionStatus !== 'success' || !currentRejectionCheckInputSignature)),
+      variant: checkRunning ? 'secondary' : 'primary',
+    });
+  }
+
   const toolbarGroups: FloatingToolbarGroup[] = [
+    ...(primaryActions.length > 0 ? [{ id: 'rejection-check-primary', actions: primaryActions }] : []),
     {
       id: 'rejection-check-reset',
       actions: [
@@ -2171,7 +2192,7 @@ function RejectionCheckPage() {
         </>
       )}
 
-      <FloatingToolbar groups={toolbarGroups} label="废标项检查工具条" />
+      <FloatingToolbar groups={toolbarGroups} label="废标项检查工具条" docked />
     </div>
   );
 }

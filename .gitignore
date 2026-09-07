@@ -6,6 +6,10 @@ user_config.json
 config.json
 *.private.md
 
+# Claude Code 本地配置（含个人权限/邮箱，不进版本库）
+.claude/
+client/.claude/
+
 # 上传文件目录
 uploads/
 *.docx
